@@ -6,6 +6,9 @@ Authors: Rémi Robin
 import MathematicalPhysics.OperatorSemigroup.Bounded
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 
 /-!
 # Integrating a `C₀`-semigroup, and density of the generator's domain
@@ -288,5 +291,56 @@ theorem isClosed_generator : T.generator.IsClosed := by
   refine (LinearPMap.mem_graph_iff _).mpr ⟨⟨q.1, hmem⟩, ?_⟩
   rw [show T.generator ⟨q.1, hmem⟩ = q.2 from T.generator_eq hgen]
   exact ⟨rfl, rfl⟩
+
+/-! ### A spectral bound from the growth bound -/
+
+/-- **If the generator sends `x` to `lam • x` with `lam` strictly above the exponential growth
+rate, then `x = 0`.**
+
+The orbit is then `T s x = exp (lam s) x`, which outgrows the bound `‖T s‖ ≤ exp (M s)` unless
+`x` vanishes.  Consequently `lam - A` is injective for large `lam`, which is what identifies
+the generator uniquely. -/
+theorem eq_zero_of_hasGeneratorAt_smul {M lam : ℝ}
+    (hM : ∀ s : ℝ, 0 ≤ s → ‖T s‖ ≤ Real.exp (M * s)) (hlam : M < lam)
+    {x : E} (hx : T.HasGeneratorAt x (lam • x)) : x = 0 := by
+  set φ : ℝ → E := fun s => Real.exp (-(lam * s)) • T s x with hφ
+  have hTsmul : ∀ s : ℝ, T s (lam • x) = lam • T s x := fun s =>
+    ContinuousLinearMap.map_smul_of_tower _ _ _
+  -- `φ` has zero right derivative, hence is constant.
+  have hderiv : ∀ s ∈ Ico (0 : ℝ) 1, HasDerivWithinAt φ 0 (Ici s) s := by
+    intro s hs
+    have h1 : HasDerivWithinAt (fun u : ℝ => Real.exp (-(lam * u)))
+        (-(Real.exp (-(lam * s)) * lam)) (Ici s) s := by
+      have h0 := (((hasDerivAt_id s).const_mul lam).neg.exp).hasDerivWithinAt (s := Ici s)
+      simpa using h0
+    have h2 : HasDerivWithinAt (fun u : ℝ => T u x) (T s (lam • x)) (Ici s) s :=
+      T.hasDerivWithinAt_apply hx hs.1
+    have heq : Real.exp (-(lam * s)) • T s (lam • x)
+        + (-(Real.exp (-(lam * s)) * lam)) • T s x = 0 := by
+      rw [hTsmul, smul_smul, neg_smul]
+      abel
+    rw [← heq]
+    exact h1.smul h2
+  have hcont : ContinuousOn φ (Icc (0 : ℝ) 1) := by
+    refine ContinuousOn.smul ?_ ((T.continuousOn_apply x).mono fun s hs => hs.1)
+    exact (Real.continuous_exp.comp (continuous_const.mul continuous_id).neg).continuousOn
+  have hconst := constant_of_has_deriv_right_zero hcont hderiv 1 (by norm_num)
+  have h0 : φ 0 = x := by simp [hφ]
+  have h1' : φ 1 = Real.exp (-lam) • T 1 x := by simp [hφ]
+  rw [h0, h1'] at hconst
+  -- so `T 1 x = exp lam • x`
+  have hT1 : T 1 x = Real.exp lam • x := by
+    have hc := congrArg (fun v : E => Real.exp lam • v) hconst
+    simpa [smul_smul, ← Real.exp_add] using hc
+  have hn1 : ‖T 1 x‖ ≤ Real.exp M * ‖x‖ := by
+    calc ‖T 1 x‖ ≤ ‖T 1‖ * ‖x‖ := (T 1).le_opNorm x
+      _ ≤ Real.exp (M * 1) * ‖x‖ :=
+          mul_le_mul_of_nonneg_right (hM 1 zero_le_one) (norm_nonneg _)
+      _ = Real.exp M * ‖x‖ := by rw [mul_one]
+  rw [hT1, norm_smul, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)] at hn1
+  by_contra hne
+  have hxpos : 0 < ‖x‖ := norm_pos_iff.mpr hne
+  have hlt : Real.exp M < Real.exp lam := Real.exp_lt_exp.mpr hlam
+  nlinarith
 
 end C0Semigroup

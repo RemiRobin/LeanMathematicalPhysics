@@ -460,4 +460,113 @@ theorem hasGeneratorAt_limSemigroup (x : A.domain) :
   rw [← h.limOp_sub_eq_integral x (le_of_lt htpos)]
   rfl
 
+/-! ### The generator is exactly `A` -/
+
+lemma norm_limSemigroup_le {s : ℝ} (hs : 0 ≤ s) :
+    ‖h.limSemigroup s‖ ≤ Real.exp (2 * |ω| * s) := by
+  refine ContinuousLinearMap.opNorm_le_bound _ (Real.exp_pos _).le fun w => ?_
+  have := h.norm_limFun_le s w
+  rwa [max_eq_left hs] at this
+
+/-- **The generator of the limit semigroup is exactly `A`.**
+
+One inclusion is `hasGeneratorAt_limSemigroup`.  The other uses that `lam - B` is injective
+for `lam` past the growth rate (`eq_zero_of_hasGeneratorAt_smul`) while `lam - A` is already
+surjective (`existsUnique_eq`): a domain element of `B` is then forced to be one of `A`. -/
+theorem generator_limSemigroup : h.limSemigroup.generator = A := by
+  have hnorm : ∀ s : ℝ, 0 ≤ s → ‖h.limSemigroup s‖ ≤ Real.exp (2 * |ω| * s) :=
+    fun s hs => h.norm_limSemigroup_le hs
+  have hmemA : ∀ v : A.domain, (v : E) ∈ h.limSemigroup.genDomain := fun v =>
+    ⟨A v, h.hasGeneratorAt_limSemigroup v⟩
+  have hvalA : ∀ (v : E) (hv : v ∈ A.domain) (hv' : v ∈ h.limSemigroup.genDomain),
+      h.limSemigroup.generator ⟨v, hv'⟩ = A ⟨v, hv⟩ := fun v hv hv' =>
+    h.limSemigroup.generator_eq (h.hasGeneratorAt_limSemigroup ⟨v, hv⟩)
+  -- A `lam` above both the growth rate and `ω`.
+  set lam : ℝ := max (ω + 1) (2 * |ω| + 1) with hlamdef
+  have hlamω : ω < lam := lt_of_lt_of_le (by linarith) (le_max_left _ _)
+  have hlamM : 2 * |ω| < lam := lt_of_lt_of_le (by linarith) (le_max_right _ _)
+  have hinj : ∀ (v : E) (hv : v ∈ h.limSemigroup.genDomain),
+      lam • v - h.limSemigroup.generator ⟨v, hv⟩ = 0 → v = 0 := by
+    intro v hv hzero
+    refine C0Semigroup.eq_zero_of_hasGeneratorAt_smul h.limSemigroup hnorm hlamM ?_
+    have hval : h.limSemigroup.generator ⟨v, hv⟩ = lam • v := by
+      rw [sub_eq_zero] at hzero; exact hzero.symm
+    rw [← hval]
+    exact h.limSemigroup.hasGeneratorAt_generator ⟨v, hv⟩
+  -- `B.domain ⊆ A.domain`
+  have hdom : h.limSemigroup.genDomain ≤ A.domain := by
+    intro v hv
+    obtain ⟨u, hu, -⟩ := h.existsUnique_eq hlamω (lam • v - h.limSemigroup.generator ⟨v, hv⟩)
+    have huB : (u : E) ∈ h.limSemigroup.genDomain := hmemA u
+    have hval : h.limSemigroup.generator ⟨(u : E), huB⟩ = A u := hvalA _ u.2 huB
+    -- `u - v` is killed by `lam - B`
+    have hsub : lam • ((u : E) - v)
+        - h.limSemigroup.generator ⟨(u : E) - v, Submodule.sub_mem _ huB hv⟩ = 0 := by
+      have hlin : h.limSemigroup.generator ⟨(u : E) - v, Submodule.sub_mem _ huB hv⟩
+          = h.limSemigroup.generator ⟨(u : E), huB⟩ - h.limSemigroup.generator ⟨v, hv⟩ := by
+        rw [← LinearPMap.map_sub]
+        rfl
+      rw [hlin, hval, smul_sub]
+      have hrearr : lam • (u : E) - lam • v - (A u - h.limSemigroup.generator ⟨v, hv⟩)
+          = (lam • (u : E) - A u) - (lam • v - h.limSemigroup.generator ⟨v, hv⟩) := by abel
+      rw [hrearr, hu, sub_self]
+    have hz := hinj _ _ hsub
+    have : (u : E) = v := by rwa [sub_eq_zero] at hz
+    rw [← this]
+    exact u.2
+  refine LinearPMap.ext ?_ ?_
+  · exact le_antisymm hdom fun v hv => hmemA ⟨v, hv⟩
+  · intro v hf hg
+    exact hvalA v hg hf
+
+/-! ### The sharp growth bound -/
+
+lemma lt_muSeq (n : ℕ) : ω < muSeq ω n := lt_of_muZero_le (muZero_le_muSeq n)
+
+/-- The Yosida growth rates `μω/(μ - ω)` converge to `ω`. -/
+lemma tendsto_rate : Tendsto (fun n : ℕ => muSeq ω n * ω / (muSeq ω n - ω)) atTop (𝓝 ω) := by
+  have hdiff : Tendsto (fun n : ℕ => muSeq ω n - ω) atTop atTop := by
+    simpa [sub_eq_add_neg] using tendsto_atTop_add_const_right atTop (-ω) (tendsto_muSeq (ω := ω))
+  have h2 : Tendsto (fun n : ℕ => ω / (muSeq ω n - ω)) atTop (𝓝 0) :=
+    Tendsto.div_atTop tendsto_const_nhds hdiff
+  have heq : ∀ n : ℕ, muSeq ω n * ω / (muSeq ω n - ω) = ω + ω * (ω / (muSeq ω n - ω)) := by
+    intro n
+    have hne : muSeq ω n - ω ≠ 0 := ne_of_gt (by linarith [lt_muSeq (ω := ω) n])
+    field_simp
+    ring
+  simp only [heq]
+  simpa using tendsto_const_nhds.add (tendsto_const_nhds.mul h2)
+
+/-- **The limit semigroup is `ω`-quasi contractive**, with the sharp rate: the Yosida rates
+`μω/(μ - ω)` converge to `ω`, and the bound passes to the limit. -/
+theorem isQuasiContraction_limSemigroup : h.limSemigroup.IsQuasiContraction ω := by
+  intro t ht
+  refine ContinuousLinearMap.opNorm_le_bound _ (Real.exp_pos _).le fun x => ?_
+  have hf : Tendsto (fun n => ‖h.Tn n t x‖) atTop (𝓝 ‖h.limSemigroup t x‖) :=
+    (h.tendsto_Tn_limOp ht x).norm
+  have hg : Tendsto (fun n => Real.exp (t * muSeq ω n * ω / (muSeq ω n - ω)) * ‖x‖) atTop
+      (𝓝 (Real.exp (ω * t) * ‖x‖)) := by
+    have hr : Tendsto (fun n : ℕ => t * muSeq ω n * ω / (muSeq ω n - ω)) atTop (𝓝 (ω * t)) := by
+      have h0 := (tendsto_rate (ω := ω)).const_mul t
+      rw [mul_comm t ω] at h0
+      refine h0.congr fun n => ?_
+      have hne : muSeq ω n - ω ≠ 0 := ne_of_gt (by linarith [lt_muSeq (ω := ω) n])
+      field_simp
+    exact (Real.continuous_exp.continuousAt.tendsto.comp hr).mul tendsto_const_nhds
+  refine le_of_tendsto_of_tendsto' hf hg fun n => ?_
+  calc ‖h.Tn n t x‖ ≤ ‖h.Tn n t‖ * ‖x‖ := (h.Tn n t).le_opNorm x
+    _ ≤ Real.exp (t * muSeq ω n * ω / (muSeq ω n - ω)) * ‖x‖ :=
+        mul_le_mul_of_nonneg_right
+          (h.norm_expYosida_le (lt_muSeq n) (pos_of_muZero_le (muZero_le_muSeq n)) ht)
+          (norm_nonneg _)
+
+/-! ### The theorem -/
+
+include h in
+/-- **The Lumer–Phillips theorem.**  An `ω`-m-dissipative operator generates an `ω`-quasi
+contraction `C₀`-semigroup, and is exactly its generator. -/
+theorem exists_c0Semigroup :
+    ∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A :=
+  ⟨h.limSemigroup, h.isQuasiContraction_limSemigroup, h.generator_limSemigroup⟩
+
 end LinearPMap.IsMQuasiDissipative
