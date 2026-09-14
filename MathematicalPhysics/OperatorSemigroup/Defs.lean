@@ -1,0 +1,179 @@
+/-
+Copyright (c) 2026 Rémi Robin. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Rémi Robin
+-/
+import Mathlib.Analysis.InnerProductSpace.LinearPMap
+import Mathlib.Topology.Algebra.Module.LinearPMap
+
+/-!
+# Strongly continuous one-parameter semigroups (`C₀`-semigroups)
+
+This file introduces `C₀`-semigroups of bounded operators on a Banach space and their
+infinitesimal generators.  Nothing of this exists in Mathlib as of Lean v4.33.
+
+## Main definitions
+
+* `C0Semigroup 𝕜 E` : a strongly continuous one-parameter semigroup of bounded operators
+  on `E`.
+* `C0Semigroup.HasGeneratorAt T x y` : the orbit `t ↦ T t x` is right-differentiable at
+  `0` with derivative `y`.
+* `C0Semigroup.generator T` : the infinitesimal generator, an *unbounded* operator packaged
+  as a `LinearPMap` (a linear map defined only on a submodule).
+
+## Implementation notes
+
+The semigroup is indexed by all of `ℝ`, with the algebraic axioms imposed only for
+nonnegative times; the values at negative times are unconstrained junk.  Indexing by `ℝ≥0`
+would be algebraically tidier (a `C₀`-semigroup is exactly a monoid hom `(ℝ≥0, +) →* (E →L[𝕜] E, *)`
+that is strongly continuous), but `ℝ≥0` is not a normed field, so none of Mathlib's calculus
+API (`HasDerivAt`, `deriv`, …) applies to functions out of it.  Indexing by `ℝ` keeps the
+door open to `HasDerivWithinAt _ _ (Set.Ici 0)`.
+-/
+
+open Filter Topology Set
+
+/-- A **strongly continuous one-parameter semigroup**, or `C₀`-semigroup, of bounded
+operators on `E`: a family `T t` of bounded operators, defined for `t ≥ 0`, with
+`T 0 = 1`, `T (s + t) = T s ∘ T t`, and such that every orbit `t ↦ T t x` is continuous
+at `t = 0` from the right. -/
+structure C0Semigroup (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGroup E]
+    [NormedSpace 𝕜 E] where
+  /-- The underlying family of operators. -/
+  toFun : ℝ → (E →L[𝕜] E)
+  /-- The operator at time `0` is the identity. -/
+  map_zero' : toFun 0 = 1
+  /-- The semigroup law, for nonnegative times. -/
+  map_add' : ∀ ⦃s t : ℝ⦄, 0 ≤ s → 0 ≤ t → toFun (s + t) = (toFun s).comp (toFun t)
+  /-- Strong continuity at `0` from the right. -/
+  tendsto_zero' : ∀ x : E, Tendsto (fun t : ℝ => toFun t x) (𝓝[≥] (0 : ℝ)) (𝓝 x)
+
+namespace C0Semigroup
+
+variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+
+instance : FunLike (C0Semigroup 𝕜 E) ℝ (E →L[𝕜] E) where
+  coe := toFun
+  coe_injective f g h := by cases f; cases g; congr
+
+variable (T : C0Semigroup 𝕜 E)
+
+@[simp] lemma map_zero : T 0 = 1 := T.map_zero'
+
+lemma map_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) : T (s + t) = (T s).comp (T t) :=
+  T.map_add' hs ht
+
+lemma tendsto_zero (x : E) : Tendsto (fun t : ℝ => T t x) (𝓝[≥] (0 : ℝ)) (𝓝 x) :=
+  T.tendsto_zero' x
+
+@[simp] lemma apply_zero (x : E) : T 0 x = x := by simp
+
+lemma apply_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) (x : E) : T (s + t) x = T s (T t x) := by
+  rw [T.map_add hs ht]; rfl
+
+
+/-- The semigroup law in multiplicative form: multiplication on `E →L[𝕜] E` is composition. -/
+lemma map_add_mul {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) : T (s + t) = T s * T t :=
+  T.map_add hs ht
+
+/-- Iterating a single time step: `T (n * t) = (T t) ^ n`. -/
+lemma map_pow {t : ℝ} (ht : 0 ≤ t) (n : ℕ) : T ((n : ℝ) * t) = (T t) ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      have hcast : ((n + 1 : ℕ) : ℝ) * t = (n : ℝ) * t + t := by push_cast; ring
+      rw [hcast, T.map_add_mul (mul_nonneg (Nat.cast_nonneg n) ht) ht, ih, pow_succ]
+
+/-- Operators of a `C₀`-semigroup at nonnegative times commute with each other. -/
+lemma comp_comm {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) : (T s).comp (T t) = (T t).comp (T s) := by
+  rw [← T.map_add hs ht, ← T.map_add ht hs, add_comm]
+
+
+/-! ### The infinitesimal generator
+
+The generator of a `C₀`-semigroup is in general an *unbounded* operator: it is only defined
+on the subspace of vectors whose orbit is right-differentiable at `0`.  Mathlib's type for
+such an operator is `LinearPMap` (`E →ₗ.[𝕜] E`), a bundled pair of a submodule and a linear
+map on it.
+-/
+
+section Generator
+
+variable [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E]
+
+/-- `T.HasGeneratorAt x y` means that the orbit `t ↦ T t x` is right-differentiable at
+`t = 0` with derivative `y`; that is, `x` lies in the domain of the generator `A` of `T`
+and `A x = y`. -/
+def HasGeneratorAt (T : C0Semigroup 𝕜 E) (x y : E) : Prop :=
+  Tendsto (fun t : ℝ => t⁻¹ • (T t x - x)) (𝓝[>] (0 : ℝ)) (𝓝 y)
+
+variable {T}
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- The generator is well defined: a vector has at most one derivative at `0`. -/
+lemma HasGeneratorAt.unique {x y y' : E} (h : T.HasGeneratorAt x y)
+    (h' : T.HasGeneratorAt x y') : y = y' :=
+  tendsto_nhds_unique h h'
+
+omit [IsScalarTower ℝ 𝕜 E] in
+lemma HasGeneratorAt.add {x x' y y' : E} (h : T.HasGeneratorAt x y)
+    (h' : T.HasGeneratorAt x' y') : T.HasGeneratorAt (x + x') (y + y') := by
+  refine (Filter.Tendsto.add h h').congr fun t => ?_
+  rw [← smul_add, (T t).map_add]
+  congr 1
+  abel
+
+lemma HasGeneratorAt.const_smul {x y : E} (h : T.HasGeneratorAt x y) (c : 𝕜) :
+    T.HasGeneratorAt (c • x) (c • y) := by
+  refine (Filter.Tendsto.const_smul h c).congr fun t => ?_
+  rw [(T t).map_smul, ← smul_sub, smul_comm]
+
+variable (T)
+
+omit [IsScalarTower ℝ 𝕜 E] in
+lemma hasGeneratorAt_zero : T.HasGeneratorAt 0 0 := by
+  simp only [HasGeneratorAt, ContinuousLinearMap.map_zero, sub_zero, smul_zero]
+  exact tendsto_const_nhds
+
+/-- The domain of the infinitesimal generator: the vectors whose orbit is
+right-differentiable at `0`. -/
+def genDomain (T : C0Semigroup 𝕜 E) : Submodule 𝕜 E where
+  carrier := {x | ∃ y, T.HasGeneratorAt x y}
+  zero_mem' := ⟨0, T.hasGeneratorAt_zero⟩
+  add_mem' := fun ⟨y, hy⟩ ⟨y', hy'⟩ => ⟨y + y', hy.add hy'⟩
+  smul_mem' := fun c _ ⟨y, hy⟩ => ⟨c • y, hy.const_smul c⟩
+
+@[simp] lemma mem_genDomain {x : E} : x ∈ T.genDomain ↔ ∃ y, T.HasGeneratorAt x y := Iff.rfl
+
+lemma exists_hasGeneratorAt (x : T.genDomain) : ∃ y, T.HasGeneratorAt (x : E) y := x.2
+
+/-- The **infinitesimal generator** of a `C₀`-semigroup, as an unbounded operator: a linear
+map defined on the submodule `T.genDomain`. -/
+noncomputable def generator (T : C0Semigroup 𝕜 E) : E →ₗ.[𝕜] E where
+  domain := T.genDomain
+  toFun :=
+    { toFun := fun x => Classical.choose (T.exists_hasGeneratorAt x)
+      map_add' := fun x x' => by
+        refine HasGeneratorAt.unique (Classical.choose_spec (T.exists_hasGeneratorAt (x + x'))) ?_
+        exact (Classical.choose_spec (T.exists_hasGeneratorAt x)).add
+          (Classical.choose_spec (T.exists_hasGeneratorAt x'))
+      map_smul' := fun c x => by
+        refine HasGeneratorAt.unique (Classical.choose_spec (T.exists_hasGeneratorAt (c • x))) ?_
+        exact (Classical.choose_spec (T.exists_hasGeneratorAt x)).const_smul c }
+
+@[simp] lemma generator_domain : (T.generator).domain = T.genDomain := rfl
+
+/-- The defining property of the generator: `t ↦ T t x` is right-differentiable at `0`
+with derivative `A x`. -/
+lemma hasGeneratorAt_generator (x : T.genDomain) :
+    T.HasGeneratorAt (x : E) (T.generator x) :=
+  Classical.choose_spec (T.exists_hasGeneratorAt x)
+
+/-- The generator is characterised by its defining property. -/
+lemma generator_eq {x : T.genDomain} {y : E} (h : T.HasGeneratorAt (x : E) y) :
+    T.generator x = y :=
+  (T.hasGeneratorAt_generator x).unique h
+
+end Generator
+
+end C0Semigroup
