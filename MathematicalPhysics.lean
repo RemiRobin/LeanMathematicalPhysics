@@ -6,6 +6,7 @@ import MathematicalPhysics.OperatorSemigroup.Dissipative
 import MathematicalPhysics.OperatorSemigroup.Resolvent
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.OperatorSemigroup.Yosida
+import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
 import MathematicalPhysics.Bosonic.Fock
