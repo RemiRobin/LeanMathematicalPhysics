@@ -5,6 +5,8 @@ Authors: Rémi Robin
 -/
 import MathematicalPhysics.OperatorSemigroup.Resolvent
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
+import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-!
 # The Yosida semigroups
@@ -107,5 +109,104 @@ theorem norm_expYosida_le_uniform {μ t : ℝ} (hμ : LinearPMap.muZero ω ≤ �
       rw [hc.1]
       nlinarith [mul_nonneg (mul_nonneg ht hμ0.le) (neg_nonneg.mpr hω0.le),
         mul_nonneg (mul_nonneg ht hlam.le) (neg_nonneg.mpr hω0.le)]
+
+/-! ### The difference estimate
+
+The interpolation `r ↦ exp(r A_μ) exp((t-r) A_ν) x` runs from `exp(t A_ν) x` at `r = 0` to
+`exp(t A_μ) x` at `r = t`.  Its derivative is `exp(r A_μ) exp((t-r) A_ν) (A_μ - A_ν) x`, which
+the uniform bound controls; integrating gives the Cauchy estimate.
+-/
+
+/-- The derivative of the operator-valued interpolation between the two Yosida semigroups.
+
+`d/ds [exp(s A_μ) exp((t-s) A_ν)] = exp(s A_μ) exp((t-s) A_ν) (A_μ - A_ν)`; the commutation of
+`A_μ` with `exp((t-s) A_ν)` is what collapses the two terms of the product rule into one. -/
+lemma hasDerivAt_interpOp {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) (t s : ℝ) :
+    HasDerivAt (fun r : ℝ => exp (r • h.yosida μ) * exp ((t - r) • h.yosida ν))
+      (exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) s := by
+  have hc := C0Semigroup.hasDerivAt_expOp (h.yosida μ) s
+  have hsub : HasDerivAt (fun r : ℝ => t - r) (-1) s := by
+    simpa using (hasDerivAt_id s).const_sub t
+  have hd := HasDerivAt.scomp s (C0Semigroup.hasDerivAt_expOp (h.yosida ν) (t - s)) hsub
+  have hmain := HasDerivAt.mul hc hd
+  have hcomm : Commute (h.yosida μ) (exp ((t - s) • h.yosida ν)) :=
+    ((h.commute_yosida hμ hν).smul_right (t - s)).exp_right
+  have e1 : exp (s • h.yosida μ) * h.yosida μ * exp ((t - s) • h.yosida ν)
+      = exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * h.yosida μ := by
+    rw [mul_assoc, hcomm.eq, ← mul_assoc]
+  have heq : exp (s • h.yosida μ) * h.yosida μ * exp ((t - s) • h.yosida ν)
+      + exp (s • h.yosida μ) * ((-1 : ℝ) • (exp ((t - s) • h.yosida ν) * h.yosida ν))
+      = exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν) := by
+    rw [e1, show ((-1 : ℝ) • (exp ((t - s) • h.yosida ν) * h.yosida ν))
+        = -(exp ((t - s) • h.yosida ν) * h.yosida ν) from by module,
+      mul_neg, ← mul_assoc, mul_sub]
+    abel
+  rw [← heq]
+  exact hmain
+
+/-- The interpolation derivative, applied to a vector. -/
+lemma hasDerivAt_interp {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) (t : ℝ) (x : E) (s : ℝ) :
+    HasDerivAt (fun r : ℝ => (exp (r • h.yosida μ) * exp ((t - r) • h.yosida ν)) x)
+      ((exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) x) s :=
+  HasFDerivAt.comp_hasDerivAt s
+    (((ContinuousLinearMap.apply 𝕜 E x).restrictScalars ℝ).hasFDerivAt)
+    (h.hasDerivAt_interpOp hμ hν t s)
+
+/-- The integrand of the interpolation is continuous. -/
+lemma continuous_interp {μ ν : ℝ} (t : ℝ) (x : E) :
+    Continuous fun s : ℝ =>
+      (exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) x := by
+  have h1 : Continuous fun s : ℝ => exp (s • h.yosida μ) := C0Semigroup.continuous_expOp _
+  have h2 : Continuous fun s : ℝ => exp ((t - s) • h.yosida ν) :=
+    (C0Semigroup.continuous_expOp _).comp (continuous_const.sub continuous_id)
+  exact (((ContinuousLinearMap.apply 𝕜 E x).restrictScalars ℝ).continuous).comp
+    ((h1.mul h2).mul continuous_const)
+
+/-- **Integral representation of the difference** of the two Yosida semigroups. -/
+lemma expYosida_sub_eq_integral {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) (t : ℝ) (x : E) :
+    h.expYosida μ t x - h.expYosida ν t x
+      = ∫ s in (0 : ℝ)..t,
+          (exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) x := by
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun s _ => h.hasDerivAt_interp hμ hν t x s)
+    ((h.continuous_interp t x).intervalIntegrable 0 t)]
+  simp [expYosida_apply]
+
+/-- **The Cauchy estimate.**  The two Yosida semigroups differ by at most
+`t · exp(2|ω| t) · ‖(A_μ - A_ν) x‖`, which tends to `0` for `x` in the domain. -/
+theorem norm_expYosida_sub_le {μ ν t : ℝ} (hμ : LinearPMap.muZero ω ≤ μ)
+    (hν : LinearPMap.muZero ω ≤ ν) (ht : 0 ≤ t) (x : E) :
+    ‖h.expYosida μ t x - h.expYosida ν t x‖
+      ≤ t * Real.exp (2 * |ω| * t) * ‖(h.yosida μ - h.yosida ν) x‖ := by
+  have hμ' := lt_of_muZero_le hμ
+  have hν' := lt_of_muZero_le hν
+  rw [h.expYosida_sub_eq_integral hμ' hν' t x]
+  have hbound : ∀ s ∈ Set.uIoc (0 : ℝ) t,
+      ‖(exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) x‖
+        ≤ Real.exp (2 * |ω| * t) * ‖(h.yosida μ - h.yosida ν) x‖ := by
+    intro s hs
+    rw [Set.uIoc_of_le ht] at hs
+    have hs0 : (0 : ℝ) ≤ s := hs.1.le
+    have hts : (0 : ℝ) ≤ t - s := by linarith [hs.2]
+    have e1 : ‖h.expYosida μ s‖ ≤ Real.exp (2 * |ω| * s) := h.norm_expYosida_le_uniform hμ hs0
+    have e2 : ‖h.expYosida ν (t - s)‖ ≤ Real.exp (2 * |ω| * (t - s)) :=
+      h.norm_expYosida_le_uniform hν hts
+    calc ‖(exp (s • h.yosida μ) * exp ((t - s) • h.yosida ν) * (h.yosida μ - h.yosida ν)) x‖
+        = ‖exp (s • h.yosida μ) (exp ((t - s) • h.yosida ν)
+            ((h.yosida μ - h.yosida ν) x))‖ := rfl
+      _ ≤ ‖exp (s • h.yosida μ)‖ * ‖exp ((t - s) • h.yosida ν)‖
+            * ‖(h.yosida μ - h.yosida ν) x‖ := by
+          refine le_trans (ContinuousLinearMap.le_opNorm _ _) ?_
+          rw [mul_assoc]
+          exact mul_le_mul_of_nonneg_left (ContinuousLinearMap.le_opNorm _ _) (norm_nonneg _)
+      _ ≤ Real.exp (2 * |ω| * s) * Real.exp (2 * |ω| * (t - s))
+            * ‖(h.yosida μ - h.yosida ν) x‖ := by
+          refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
+          exact mul_le_mul e1 e2 (norm_nonneg _) (Real.exp_pos _).le
+      _ = Real.exp (2 * |ω| * t) * ‖(h.yosida μ - h.yosida ν) x‖ := by
+          rw [← Real.exp_add]; ring_nf
+  refine le_trans (intervalIntegral.norm_integral_le_of_norm_le_const hbound) ?_
+  rw [sub_zero, abs_of_nonneg ht]
+  exact le_of_eq (by ring)
 
 end LinearPMap.IsMQuasiDissipative
