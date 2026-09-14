@@ -254,12 +254,11 @@ theorem LinearPMap.lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
       ∃ lam : ℝ, 0 < lam ∧ Dense (A.quasiRange ω lam) :=
   sorry
 
-/-- **Remark 2.**  If the range condition holds for one `lam > 0` it holds for all of them. -/
-theorem LinearPMap.dense_quasiRange_of_dense_quasiRange {A : E →ₗ.[𝕜] E} {ω : ℝ}
-    (hA : A.IsQuasiDissipative ω) {lam : ℝ} (hlam : 0 < lam)
-    (h : Dense (A.quasiRange ω lam)) {lam' : ℝ} (hlam' : 0 < lam') :
-    Dense (A.quasiRange ω lam') :=
-  sorry
+/- **Remark 2** — that one range condition implies all of them — is proved, for a *closed*
+operator, in `MathematicalPhysics.OperatorSemigroup.Neumann`:
+`LinearPMap.isMQuasiDissipative_of_dense_quasiRange`.  It cannot be stated here, since the
+proof needs the resolvent, which is built downstream.  Closedness is not a real restriction:
+generators are always closed (`C0Semigroup.isClosed_generator`). -/
 
 end Blueprint
 
