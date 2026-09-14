@@ -385,4 +385,303 @@ theorem HasExpBound.laplaceFun_apply_sub (hT : T.HasExpBound M w) (hlam : w < la
   have := tendsto_nhds_unique hlim1 hlim2
   simpa using this
 
+/-! ### The bundled resolvent -/
+
+/-- `R(lam) y` lies in the domain of the generator. -/
+theorem laplace_mem_genDomain (hT : T.HasExpBound M w) (hlam : w < lam) (y : E) :
+    laplace hT hlam y ∈ T.genDomain :=
+  ⟨_, hT.hasGeneratorAt_laplaceFun hlam y⟩
+
+/-- **`(lam - A) R(lam) = 1`.** -/
+theorem generator_laplace (hT : T.HasExpBound M w) (hlam : w < lam) (y : E) :
+    T.generator ⟨laplace hT hlam y, laplace_mem_genDomain hT hlam y⟩
+      = lam • laplace hT hlam y - y :=
+  T.generator_eq (hT.hasGeneratorAt_laplaceFun hlam y)
+
+/-- **`R(lam) (lam - A) = 1` on the domain.** -/
+theorem laplace_generator (hT : T.HasExpBound M w) (hlam : w < lam) (x : T.genDomain) :
+    laplace hT hlam (lam • (x : E) - T.generator x) = (x : E) :=
+  hT.laplaceFun_apply_sub hlam (T.hasGeneratorAt_generator x)
+
+/-! ### The generator determines the semigroup -/
+
+omit [CompleteSpace E] in
+/-- The generator, read off its graph.  This is the convenient form for transporting
+information along an equality of generators. -/
+theorem hasGeneratorAt_iff_mem_graph (T : C0Semigroup 𝕜 E) {x y : E} :
+    T.HasGeneratorAt x y ↔ (x, y) ∈ T.generator.graph := by
+  constructor
+  · intro hxy
+    exact (LinearPMap.mem_graph_iff _).mpr ⟨⟨x, ⟨y, hxy⟩⟩, rfl, T.generator_eq hxy⟩
+  · intro hmem
+    obtain ⟨z, hz1, hz2⟩ := (LinearPMap.mem_graph_iff _).mp hmem
+    have e1 : (z : E) = x := hz1
+    have e2 : T.generator z = y := hz2
+    rw [← e1, ← e2]
+    exact T.hasGeneratorAt_generator z
+
+omit [CompleteSpace E] in
+/-- Semigroups with the same generator have the same right-differentiable orbits. -/
+theorem hasGeneratorAt_congr {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator) {x y : E} :
+    T.HasGeneratorAt x y ↔ S.HasGeneratorAt x y := by
+  rw [T.hasGeneratorAt_iff_mem_graph, S.hasGeneratorAt_iff_mem_graph, h]
+
+/-- **On the domain of the generator, two semigroups with the same generator agree.**
+
+The interpolation `φ s = S (t - s) (T s x)` has vanishing right derivative on `[0, t)`: moving
+`T` forward and moving `S` backward contribute opposite amounts, because `T s x` lies in the
+common domain and both generators send it to `T s (A x)`.  A function with vanishing right
+derivative is constant, so `φ t = φ 0`, which is `T t x = S t x`. -/
+theorem apply_eq_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator)
+    {x y : E} (hx : T.HasGeneratorAt x y) {t : ℝ} (ht : 0 ≤ t) : T t x = S t x := by
+  obtain ⟨C, hC0, hC⟩ := S.exists_bound_Icc t
+  -- Continuity of the interpolation, by splitting the increment in two.
+  have hcont : ContinuousOn (fun s : ℝ => S (t - s) (T s x)) (Icc 0 t) := by
+    intro s₀ hs₀
+    have hTx : ContinuousWithinAt (fun s : ℝ => T s x) (Icc 0 t) s₀ :=
+      ((T.continuousOn_apply x).mono fun u hu => hu.1) s₀ hs₀
+    have hmaps : Set.MapsTo (fun s : ℝ => t - s) (Icc 0 t) (Ici 0) := fun u hu => by
+      simp only [Set.mem_Ici, sub_nonneg]; exact hu.2
+    have hSw : ContinuousWithinAt (fun s : ℝ => S (t - s) (T s₀ x)) (Icc 0 t) s₀ :=
+      ((S.continuousOn_apply (T s₀ x)).comp (continuous_const.sub continuous_id).continuousOn
+        hmaps) s₀ hs₀
+    have hlim : Tendsto (fun s : ℝ => S (t - s) (T s x)) (𝓝[Icc 0 t] s₀)
+        (𝓝 (S (t - s₀) (T s₀ x))) := by
+      rw [tendsto_iff_norm_sub_tendsto_zero]
+      refine squeeze_zero' (g := fun s : ℝ => C * ‖T s x - T s₀ x‖
+        + ‖S (t - s) (T s₀ x) - S (t - s₀) (T s₀ x)‖)
+        (Eventually.of_forall fun s => norm_nonneg _) ?_ ?_
+      · filter_upwards [self_mem_nhdsWithin] with s hs
+        have hmem : t - s ∈ Icc (0 : ℝ) t := ⟨by linarith [hs.2], by linarith [hs.1]⟩
+        have e1 : S (t - s) (T s x - T s₀ x) = S (t - s) (T s x) - S (t - s) (T s₀ x) := by simp
+        have e : S (t - s) (T s x) - S (t - s₀) (T s₀ x)
+            = S (t - s) (T s x - T s₀ x) + (S (t - s) (T s₀ x) - S (t - s₀) (T s₀ x)) := by
+          rw [e1]; abel
+        rw [e]
+        refine le_trans (norm_add_le _ _) (add_le_add ?_ le_rfl)
+        exact le_trans ((S (t - s)).le_opNorm _)
+          (mul_le_mul_of_nonneg_right (hC (t - s) hmem) (norm_nonneg _))
+      · have g1 : Tendsto (fun s : ℝ => ‖T s x - T s₀ x‖) (𝓝[Icc 0 t] s₀) (𝓝 0) :=
+          tendsto_iff_norm_sub_tendsto_zero.mp hTx
+        have g2 : Tendsto (fun s : ℝ => ‖S (t - s) (T s₀ x) - S (t - s₀) (T s₀ x)‖)
+            (𝓝[Icc 0 t] s₀) (𝓝 0) := tendsto_iff_norm_sub_tendsto_zero.mp hSw
+        simpa using (g1.const_mul C).add g2
+    exact hlim
+  -- The right derivative vanishes.
+  have hderiv : ∀ s ∈ Ico (0 : ℝ) t,
+      HasDerivWithinAt (fun u : ℝ => S (t - u) (T u x)) 0 (Ici s) s := by
+    intro s hs
+    have hs0 : (0 : ℝ) ≤ s := hs.1
+    have hst : s < t := hs.2
+    -- Both slopes converge to `T s y`.
+    have hslope1 : Tendsto (fun u : ℝ => (u - s)⁻¹ • (T u x - T s x)) (𝓝[>] s) (𝓝 (T s y)) := by
+      have hderivT := T.hasDerivWithinAt_apply hx hs0
+      rw [hasDerivWithinAt_iff_tendsto_slope, Set.Ici_sdiff_left] at hderivT
+      exact hderivT.congr fun u => slope_def_module _ _ _
+    have hgenS : S.HasGeneratorAt (T s x) (T s y) :=
+      (hasGeneratorAt_congr h).mp (HasGeneratorAt.apply T hx hs0)
+    have hsub : Tendsto (fun u : ℝ => u - s) (𝓝[>] s) (𝓝[>] (0 : ℝ)) := by
+      refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+      · have hc : Tendsto (fun u : ℝ => u - s) (𝓝 s) (𝓝 (s - s)) :=
+          (continuous_sub_right s).tendsto s
+        simpa using hc.mono_left nhdsWithin_le_nhds
+      · filter_upwards [self_mem_nhdsWithin] with u hu
+        exact sub_pos.mpr (Set.mem_Ioi.mp hu)
+    have hslope2 : Tendsto (fun u : ℝ => (u - s)⁻¹ • (S (u - s) (T s x) - T s x)) (𝓝[>] s)
+        (𝓝 (T s y)) := hgenS.comp hsub
+    have hv : Tendsto (fun u : ℝ => (u - s)⁻¹ • (T u x - T s x)
+        - (u - s)⁻¹ • (S (u - s) (T s x) - T s x)) (𝓝[>] s) (𝓝 0) := by
+      simpa using hslope1.sub hslope2
+    -- Squeeze the interpolated slope against it.
+    rw [hasDerivWithinAt_iff_tendsto_slope, Set.Ici_sdiff_left]
+    have hzero : Tendsto (fun u : ℝ => S (t - u) ((u - s)⁻¹ • (T u x - T s x)
+        - (u - s)⁻¹ • (S (u - s) (T s x) - T s x))) (𝓝[>] s) (𝓝 0) := by
+      rw [tendsto_zero_iff_norm_tendsto_zero]
+      refine squeeze_zero' (g := fun u : ℝ => C * ‖(u - s)⁻¹ • (T u x - T s x)
+        - (u - s)⁻¹ • (S (u - s) (T s x) - T s x)‖)
+        (Eventually.of_forall fun u => norm_nonneg _) ?_ ?_
+      · filter_upwards [Ioo_mem_nhdsGT hst] with u hu
+        have hmem : t - u ∈ Icc (0 : ℝ) t := ⟨by linarith [hu.2], by linarith [hu.1]⟩
+        exact le_trans ((S (t - u)).le_opNorm _)
+          (mul_le_mul_of_nonneg_right (hC (t - u) hmem) (norm_nonneg _))
+      · simpa using (tendsto_zero_iff_norm_tendsto_zero.mp hv).const_mul C
+    refine hzero.congr' ?_
+    filter_upwards [Ioo_mem_nhdsGT hst] with u hu
+    have hus : (0 : ℝ) ≤ u - s := by linarith [hu.1]
+    have htu : (0 : ℝ) ≤ t - u := by linarith [hu.2]
+    have hsplit : S (t - s) (T s x) = S (t - u) (S (u - s) (T s x)) := by
+      rw [← S.apply_add htu hus, show t - u + (u - s) = t - s from by ring]
+    rw [slope_def_module]
+    have e1 : S (t - u) ((u - s)⁻¹ • (T u x - T s x)
+        - (u - s)⁻¹ • (S (u - s) (T s x) - T s x))
+        = (u - s)⁻¹ • (S (t - u) (T u x) - S (t - u) (T s x))
+          - (u - s)⁻¹ • (S (t - u) (S (u - s) (T s x)) - S (t - u) (T s x)) := by
+      have d1 : S (t - u) ((u - s)⁻¹ • (T u x - T s x))
+          = (u - s)⁻¹ • (S (t - u) (T u x) - S (t - u) (T s x)) := by
+        rw [ContinuousLinearMap.map_smul_of_tower]
+        congr 1
+        simp
+      have d2 : S (t - u) ((u - s)⁻¹ • (S (u - s) (T s x) - T s x))
+          = (u - s)⁻¹ • (S (t - u) (S (u - s) (T s x)) - S (t - u) (T s x)) := by
+        rw [ContinuousLinearMap.map_smul_of_tower]
+        congr 1
+        simp
+      have d3 : S (t - u) ((u - s)⁻¹ • (T u x - T s x)
+          - (u - s)⁻¹ • (S (u - s) (T s x) - T s x))
+          = S (t - u) ((u - s)⁻¹ • (T u x - T s x))
+            - S (t - u) ((u - s)⁻¹ • (S (u - s) (T s x) - T s x)) := by simp
+      rw [d3, d1, d2]
+    rw [e1, hsplit]
+    module
+  have hconst := constant_of_has_deriv_right_zero hcont hderiv t (Set.right_mem_Icc.mpr ht)
+  simpa using hconst
+
+/-- **The generator determines the semigroup.** -/
+theorem ext_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator) {t : ℝ}
+    (ht : 0 ≤ t) : T t = S t := by
+  have heq : Set.EqOn (T t) (S t) (T.genDomain : Set E) := by
+    intro v hv
+    obtain ⟨z, hz⟩ := hv
+    exact apply_eq_of_generator_eq h hz ht
+  exact ContinuousLinearMap.ext fun v =>
+    congrFun (Continuous.ext_on T.dense_genDomain (T t).continuous (S t).continuous heq) v
+
 end C0Semigroup
+
+/-! ### Quasi-dissipativity passes to the closure -/
+
+namespace LinearPMap
+
+variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+  [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E]
+
+omit [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
+/-- **Quasi-dissipativity survives passing to the closure.**
+
+The defining inequality `lam ‖x‖ ≤ ‖(lam + ω) x - A x‖` is a closed condition on the graph, so
+it holds for every limit of graph points — which is exactly what the closure consists of. -/
+theorem IsQuasiDissipative.closure {A : E →ₗ.[𝕜] E} {ω : ℝ} (hA : A.IsQuasiDissipative ω)
+    (hcl : A.IsClosable) : A.closure.IsQuasiDissipative ω := by
+  intro lam hlam u
+  have h1 : ((u : E), A.closure u) ∈ A.closure.graph :=
+    (LinearPMap.mem_graph_iff _).mpr ⟨u, rfl, rfl⟩
+  rw [← hcl.graph_closure_eq_closure_graph] at h1
+  have hmem : ((u : E), A.closure u) ∈ _root_.closure (A.graph : Set (E × E)) := h1
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (u : E)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 (A.closure u)) :=
+    (continuous_snd.tendsto _).comp hlim
+  have hstep : ∀ n, lam * ‖(p n).1‖ ≤ ‖(lam + ω) • (p n).1 - (p n).2‖ := by
+    intro n
+    obtain ⟨z, hz1, hz2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+    have e1 : (z : E) = (p n).1 := hz1
+    have e2 : A z = (p n).2 := hz2
+    rw [← e1, ← e2]
+    exact hA lam hlam z
+  refine le_of_tendsto_of_tendsto' (hfst.norm.const_mul lam) ?_ hstep
+  exact ((hfst.const_smul (lam + ω)).sub hsnd).norm
+
+/-! ### Hille–Yosida and Lumer–Phillips -/
+
+/-- **Theorem 2.5 (Hille–Yosida).**  `A` generates an `ω`-quasi contraction semigroup
+exactly when it is closed, densely defined, and for every `lam > ω` the operator `lam - A`
+is a bijection from the domain onto `E` whose inverse has norm at most `(lam - ω)⁻¹`. -/
+theorem hille_yosida {A : E →ₗ.[𝕜] E} {ω : ℝ} :
+    (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A) ↔
+      A.IsClosed ∧ Dense (A.domain : Set E) ∧
+        ∀ lam : ℝ, ω < lam →
+          (∀ y : E, ∃! x : A.domain, lam • (x : E) - A x = y) ∧
+          (∀ x : A.domain, (lam - ω) * ‖(x : E)‖ ≤ ‖lam • (x : E) - A x‖) := by
+  constructor
+  · -- From the semigroup: the Laplace transform is the inverse of `lam - A`.
+    rintro ⟨T, hqc, rfl⟩
+    have hT : T.HasExpBound 1 ω := C0Semigroup.HasExpBound.of_isQuasiContraction hqc
+    refine ⟨T.isClosed_generator, T.dense_genDomain, fun lam hlam => ⟨fun y => ?_, fun x => ?_⟩⟩
+    · have hmem : C0Semigroup.laplace hT hlam y ∈ T.generator.domain :=
+        C0Semigroup.laplace_mem_genDomain hT hlam y
+      have hg : T.generator ⟨C0Semigroup.laplace hT hlam y, hmem⟩
+          = lam • C0Semigroup.laplace hT hlam y - y :=
+        T.generator_eq (hT.hasGeneratorAt_laplaceFun hlam y)
+      refine ⟨⟨C0Semigroup.laplace hT hlam y, hmem⟩, ?_, fun v hv => ?_⟩
+      · change lam • C0Semigroup.laplace hT hlam y
+          - T.generator ⟨C0Semigroup.laplace hT hlam y, hmem⟩ = y
+        rw [hg]
+        abel
+      · refine Subtype.ext ?_
+        have hinv : C0Semigroup.laplace hT hlam (lam • (v : E) - T.generator v) = (v : E) :=
+          C0Semigroup.laplace_generator hT hlam v
+        rw [hv] at hinv
+        exact hinv.symm
+    · have hpos : (0 : ℝ) < lam - ω := by linarith
+      have hinv : T.laplaceFun lam (lam • (x : E) - T.generator x) = (x : E) :=
+        C0Semigroup.laplace_generator hT hlam x
+      have hb := hT.norm_laplaceFun_le hlam (lam • (x : E) - T.generator x)
+      rw [hinv, one_div, inv_mul_eq_div, le_div_iff₀ hpos, mul_comm] at hb
+      exact hb
+  · -- From the resolvent: Lumer–Phillips applies, with the range condition at `lam = 1`.
+    rintro ⟨hcl, hdom, hres⟩
+    have hA : A.IsQuasiDissipative ω := by
+      intro l hl x
+      have hb := (hres (l + ω) (by linarith)).2 x
+      rwa [add_sub_cancel_right] at hb
+    have hr : Dense (A.quasiRange ω 1) := by
+      have huniv : A.quasiRange ω 1 = Set.univ := by
+        refine Set.eq_univ_of_forall fun z => ?_
+        obtain ⟨u, hu, -⟩ := (hres (1 + ω) (by linarith)).1 z
+        exact ⟨u, hu⟩
+      rw [huniv]
+      exact dense_univ
+    exact LinearPMap.exists_c0Semigroup_of_dense_quasiRange hA hcl hdom one_pos hr
+
+/-- **Theorem 2.7 (Lumer–Phillips).**  For a densely defined, `ω`-quasi dissipative `A`, the
+*closure* of `A` generates an `ω`-quasi contraction semigroup exactly when `lam - (A - ω)`
+has dense range for some `lam > 0`.
+
+Note the two differences from the textbook contraction version, both of which matter for the
+bosonic application: the conclusion is about the closure `A.closure` rather than `A` itself
+(generators are always closed, and the GKSL generators are only defined on a core), and only
+*density* of the range is required, not surjectivity. -/
+theorem lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosable) :
+    (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A.closure) ↔
+      ∃ lam : ℝ, 0 < lam ∧ Dense (A.quasiRange ω lam) := by
+  have hle : A ≤ A.closure := A.le_closure
+  constructor
+  · -- `(1 + ω) - A.closure` is onto, and its range is approximated by the range of `(1 + ω) - A`.
+    rintro ⟨T, hqc, hgen⟩
+    obtain ⟨-, -, hres⟩ := LinearPMap.hille_yosida.mp ⟨T, hqc, hgen⟩
+    refine ⟨1, one_pos, dense_iff_closure_eq.mpr (Set.eq_univ_of_forall fun z => ?_)⟩
+    obtain ⟨v, hv, -⟩ := (hres (1 + ω) (by linarith)).1 z
+    have h1 : ((v : E), A.closure v) ∈ A.closure.graph :=
+      (LinearPMap.mem_graph_iff _).mpr ⟨v, rfl, rfl⟩
+    rw [← hcl.graph_closure_eq_closure_graph] at h1
+    have hmem : ((v : E), A.closure v) ∈ _root_.closure (A.graph : Set (E × E)) := h1
+    obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem
+    have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (v : E)) := (continuous_fst.tendsto _).comp hlim
+    have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 (A.closure v)) :=
+      (continuous_snd.tendsto _).comp hlim
+    have hq : ∀ n, (1 + ω) • (p n).1 - (p n).2 ∈ A.quasiRange ω 1 := by
+      intro n
+      obtain ⟨u, hu1, hu2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+      have e1 : (u : E) = (p n).1 := hu1
+      have e2 : A u = (p n).2 := hu2
+      refine ⟨u, ?_⟩
+      change (1 + ω) • (u : E) - A u = (1 + ω) • (p n).1 - (p n).2
+      rw [e1, e2]
+    have htend : Tendsto (fun n => (1 + ω) • (p n).1 - (p n).2) atTop
+        (𝓝 ((1 + ω) • (v : E) - A.closure v)) := (hfst.const_smul (1 + ω)).sub hsnd
+    rw [← hv]
+    exact mem_closure_of_tendsto htend (Eventually.of_forall hq)
+  · -- The closure inherits every hypothesis of the `m`-dissipative generation theorem.
+    rintro ⟨lam, hlam, hr⟩
+    have hdomsub : (A.domain : Set E) ⊆ (A.closure.domain : Set E) := hle.1
+    have hsub : A.quasiRange ω lam ⊆ A.closure.quasiRange ω lam := by
+      rintro z ⟨u, hu⟩
+      refine ⟨⟨(u : E), hle.1 u.2⟩, ?_⟩
+      change (lam + ω) • (u : E) - A.closure ⟨(u : E), hle.1 u.2⟩ = z
+      rw [← hle.2 (x := u) (y := ⟨(u : E), hle.1 u.2⟩) rfl]
+      exact hu
+    exact LinearPMap.exists_c0Semigroup_of_dense_quasiRange (hA.closure hcl)
+      hcl.closure_isClosed (hdense.mono hdomsub) hlam (hr.mono hsub)
+
+end LinearPMap

@@ -9,8 +9,11 @@ import Mathlib.Analysis.InnerProductSpace.LinearPMap
 /-!
 # Quasi-dissipative operators, Hille–Yosida and Lumer–Phillips
 
-This file is a **blueprint**: the definitions are complete and typecheck, the main theorems
-are stated but not yet proved (`sorry`).
+This file collects the definitions of the Hille–Yosida / Lumer–Phillips circle of ideas and
+the first, purely metric, consequences of quasi-dissipativity.  The two generation theorems
+themselves are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`, which sits at the
+top of the import graph; only `LinearPMap.generates_of_adjoint_quasiDissipative` is still a
+`sorry`.
 
 The formulations follow Section 2.3 of Gondolf–Möbus–Rouzé, *Energy preserving evolutions
 over Bosonic systems* (Quantum **8**, 1551 (2024), arXiv:2307.13801), since that is the
@@ -24,12 +27,16 @@ useless here.
 * `LinearPMap.IsQuasiDissipative ω A` — Definition 2.6.
 * `C0Semigroup.IsQuasiContraction ω T` — `‖T t‖ ≤ exp (ω t)`.
 
-## Main statements (all `sorry`)
+## Main statements
 
-* `LinearPMap.hille_yosida` — Theorem 2.5.
-* `LinearPMap.lumer_phillips` — Theorem 2.7.
+* `LinearPMap.isClosed_quasiRange`, `LinearPMap.existsUnique_resolvent` — a closed,
+  quasi-dissipative operator with dense range has a uniquely solvable resolvent equation.
+* `LinearPMap.isQuasiDissipative_iff_re_inner_le` — the Hilbert-space form of Definition 2.6.
 * `LinearPMap.generates_of_adjoint_quasiDissipative` — Proposition 2.8, the Hilbert-space
-  criterion actually used to generate the bosonic semigroups.
+  criterion actually used to generate the bosonic semigroups (still `sorry`).
+
+Theorems 2.5 (`LinearPMap.hille_yosida`) and 2.7 (`LinearPMap.lumer_phillips`), and
+`C0Semigroup.ext_of_generator_eq`, are in `MathematicalPhysics.OperatorSemigroup.Laplace`.
 
 ## Why the Banach-space version matters here
 
@@ -213,46 +220,15 @@ abbrev IsContraction (T : C0Semigroup 𝕜 E) : Prop := T.IsQuasiContraction 0
 
 end C0Semigroup
 
-/-! ## The theorems to prove
-
-These are the load-bearing results.  They are stated here so that everything downstream can
-be written against them immediately, and filled in later.
--/
+/-! ## Where the generation theorems live -/
 
 section Blueprint
 
-variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
-  [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E]
-
-/-- **The generator determines the semigroup.** -/
-theorem C0Semigroup.ext_of_generator_eq {T S : C0Semigroup 𝕜 E}
-    (h : T.generator = S.generator) {t : ℝ} (ht : 0 ≤ t) : T t = S t :=
-  sorry
-
-/-- **Theorem 2.5 (Hille–Yosida).**  `A` generates an `ω`-quasi contraction semigroup
-exactly when it is closed, densely defined, and for every `lam > ω` the operator `lam - A`
-is a bijection from the domain onto `E` whose inverse has norm at most `(lam - ω)⁻¹`. -/
-theorem LinearPMap.hille_yosida {A : E →ₗ.[𝕜] E} {ω : ℝ} :
-    (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A) ↔
-      A.IsClosed ∧ Dense (A.domain : Set E) ∧
-        ∀ lam : ℝ, ω < lam →
-          (∀ y : E, ∃! x : A.domain, lam • (x : E) - A x = y) ∧
-          (∀ x : A.domain, (lam - ω) * ‖(x : E)‖ ≤ ‖lam • (x : E) - A x‖) :=
-  sorry
-
-/-- **Theorem 2.7 (Lumer–Phillips).**  For a densely defined, `ω`-quasi dissipative `A`, the
-*closure* of `A` generates an `ω`-quasi contraction semigroup exactly when `lam - (A - ω)`
-has dense range for some `lam > 0`.
-
-Note the two differences from the textbook contraction version, both of which matter for the
-bosonic application: the conclusion is about the closure `A.closure` rather than `A` itself
-(generators are always closed, and the GKSL generators are only defined on a core), and only
-*density* of the range is required, not surjectivity. -/
-theorem LinearPMap.lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
-    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosable) :
-    (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A.closure) ↔
-      ∃ lam : ℝ, 0 < lam ∧ Dense (A.quasiRange ω lam) :=
-  sorry
+/- The blueprint statements `LinearPMap.hille_yosida` (Theorem 2.5) and
+`LinearPMap.lumer_phillips` (Theorem 2.7), together with `C0Semigroup.ext_of_generator_eq`,
+are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`.  They cannot live here: their
+`←` directions need the Yosida construction of `OperatorSemigroup.LumerPhillips`, whose file
+imports this one. -/
 
 /- **Remark 2** — that one range condition implies all of them — is proved, for a *closed*
 operator, in `MathematicalPhysics.OperatorSemigroup.Neumann`:
