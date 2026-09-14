@@ -10,6 +10,7 @@ import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
+import MathematicalPhysics.TraceClass.Polar
 import MathematicalPhysics.Bosonic.Fock
 import MathematicalPhysics.Bosonic.Weight
 import MathematicalPhysics.Bosonic.FiniteRank
