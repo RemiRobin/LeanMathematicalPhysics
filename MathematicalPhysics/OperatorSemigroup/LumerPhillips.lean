@@ -164,7 +164,7 @@ noncomputable def limOp (t : ℝ) : E →L[𝕜] E :=
       map_smul' := h.limFun_smul t }
     (Real.exp (2 * |ω| * max t 0)) (h.norm_limFun_le t)
 
-@[simp] lemma limOp_apply (t : ℝ) (x : E) : h.limOp t x = h.limFun t x := rfl
+lemma limOp_apply (t : ℝ) (x : E) : h.limOp t x = h.limFun t x := rfl
 
 lemma tendsto_Tn_limOp {t : ℝ} (ht : 0 ≤ t) (x : E) :
     Tendsto (fun n => h.Tn n t x) atTop (𝓝 (h.limOp t x)) :=
@@ -207,5 +207,110 @@ lemma limOp_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) :
   refine ContinuousLinearMap.ext fun x => ?_
   refine tendsto_nhds_unique (h.tendsto_Tn_limOp le_rfl x) ?_
   simp
+
+/-! ### Strong continuity -/
+
+/-- On the domain, the convergence `T_n t x → T t x` is quantitative — and the bound is
+uniform for `t` in a compact interval. -/
+lemma norm_limOp_sub_Tn_le_dom {t : ℝ} (ht : 0 ≤ t) (x : A.domain) (n : ℕ) :
+    ‖h.limOp t (x : E) - h.Tn n t (x : E)‖
+      ≤ t * Real.exp (2 * |ω| * t) * ‖A x - h.yosida (muSeq ω n) (x : E)‖ := by
+  have hf : Tendsto (fun m => ‖h.Tn m t (x : E) - h.Tn n t (x : E)‖) atTop
+      (𝓝 ‖h.limOp t (x : E) - h.Tn n t (x : E)‖) :=
+    ((h.tendsto_Tn_limOp ht (x : E)).sub tendsto_const_nhds).norm
+  have hg : Tendsto (fun m => t * Real.exp (2 * |ω| * t)
+        * ‖h.yosida (muSeq ω m) (x : E) - h.yosida (muSeq ω n) (x : E)‖) atTop
+      (𝓝 (t * Real.exp (2 * |ω| * t) * ‖A x - h.yosida (muSeq ω n) (x : E)‖)) :=
+    (((h.tendsto_yosidaSeq x).sub tendsto_const_nhds).norm).const_mul _
+  exact le_of_tendsto_of_tendsto' hf hg (fun m => h.norm_Tn_sub_le ht m n (x : E))
+
+/-- **Strong continuity at `0`.**  Three approximations: `x` by a domain vector `y`, then the
+limit semigroup at `y` by one `T_n`, then `T_n t y` by `y` using that `T_n` is itself a
+`C₀`-semigroup. -/
+lemma tendsto_limOp_zero (x : E) :
+    Tendsto (fun t : ℝ => h.limOp t x) (𝓝[≥] (0 : ℝ)) (𝓝 x) := by
+  rw [Metric.tendsto_nhdsWithin_nhds]
+  intro ε hε
+  set M := Real.exp (2 * |ω|) with hMdef
+  have hM0 : (0 : ℝ) < M := Real.exp_pos _
+  have hM1 : (1 : ℝ) ≤ M := Real.one_le_exp (by positivity)
+  obtain ⟨y, hy⟩ : ∃ y : A.domain, ‖(y : E) - x‖ < ε / (4 * M) := by
+    obtain ⟨w, hw, hwd⟩ := Metric.mem_closure_iff.mp (h.denseDomain x) (ε / (4 * M))
+      (by positivity)
+    exact ⟨⟨w, hw⟩, by rw [← dist_eq_norm, dist_comm]; exact hwd⟩
+  obtain ⟨n, hn⟩ : ∃ n : ℕ, ‖A y - h.yosida (muSeq ω n) (y : E)‖ < ε / (4 * M) := by
+    obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp (h.tendsto_yosidaSeq y) (ε / (4 * M))
+      (by positivity)
+    exact ⟨N, by have := hN N le_rfl; rwa [dist_eq_norm'] at this⟩
+  obtain ⟨δ, hδ, hδb⟩ := Metric.tendsto_nhdsWithin_nhds.mp ((h.Tn n).tendsto_zero (y : E))
+    (ε / 4) (by positivity)
+  refine ⟨min δ 1, by positivity, fun {t} ht hdist => ?_⟩
+  have ht0 : (0 : ℝ) ≤ t := ht
+  have hd : t < min δ 1 := by rwa [Real.dist_eq, sub_zero, abs_of_nonneg ht0] at hdist
+  have ht1 : t ≤ 1 := (lt_of_lt_of_le hd (min_le_right _ _)).le
+  have htδ : dist t 0 < δ := by
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg ht0]
+    exact lt_of_lt_of_le hd (min_le_left _ _)
+  -- the three bounds
+  have hMt : Real.exp (2 * |ω| * max t 0) ≤ M := by
+    refine Real.exp_le_exp.mpr ?_
+    rw [max_eq_left ht0]
+    nlinarith [abs_nonneg ω]
+  have e1 : ‖h.limOp t (x - (y : E))‖ ≤ M * ‖x - (y : E)‖ :=
+    le_trans (h.norm_limFun_le t _) (mul_le_mul_of_nonneg_right hMt (norm_nonneg _))
+  have e2 : ‖h.limOp t (y : E) - h.Tn n t (y : E)‖ ≤ M * ‖A y - h.yosida (muSeq ω n) (y : E)‖ := by
+    refine le_trans (h.norm_limOp_sub_Tn_le_dom ht0 y n) ?_
+    refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
+    calc t * Real.exp (2 * |ω| * t) ≤ 1 * M := by
+          refine mul_le_mul ht1 ?_ (Real.exp_pos _).le zero_le_one
+          exact Real.exp_le_exp.mpr (by nlinarith [abs_nonneg ω])
+      _ = M := one_mul M
+  have e3 : ‖h.Tn n t (y : E) - (y : E)‖ < ε / 4 := by
+    have := hδb (Set.mem_Ici.mpr ht0) htδ
+    rwa [dist_eq_norm] at this
+  have hxy : ‖x - (y : E)‖ = ‖(y : E) - x‖ := by rw [← norm_neg]; congr 1; abel
+  -- combine
+  have hsplit : h.limOp t x - x
+      = h.limOp t (x - (y : E)) + (h.limOp t (y : E) - h.Tn n t (y : E))
+        + (h.Tn n t (y : E) - (y : E)) + ((y : E) - x) := by
+    have e0 : h.limOp t (x - (y : E)) = h.limOp t x - h.limOp t (y : E) := by simp
+    rw [e0]; abel
+  rw [dist_eq_norm, hsplit]
+  have hMne : M ≠ 0 := ne_of_gt hM0
+  have hMx : M * ‖x - (y : E)‖ < ε / 4 := by
+    rw [hxy]
+    calc M * ‖(y : E) - x‖ < M * (ε / (4 * M)) := mul_lt_mul_of_pos_left hy hM0
+      _ = ε / 4 := by field_simp
+  have hMn : M * ‖A y - h.yosida (muSeq ω n) (y : E)‖ < ε / 4 :=
+    calc M * ‖A y - h.yosida (muSeq ω n) (y : E)‖ < M * (ε / (4 * M)) :=
+          mul_lt_mul_of_pos_left hn hM0
+      _ = ε / 4 := by field_simp
+  calc ‖h.limOp t (x - (y : E)) + (h.limOp t (y : E) - h.Tn n t (y : E))
+        + (h.Tn n t (y : E) - (y : E)) + ((y : E) - x)‖
+      ≤ ‖h.limOp t (x - (y : E))‖ + ‖h.limOp t (y : E) - h.Tn n t (y : E)‖
+        + ‖h.Tn n t (y : E) - (y : E)‖ + ‖(y : E) - x‖ := by
+        refine le_trans (norm_add_le _ _) ?_
+        gcongr
+        refine le_trans (norm_add_le _ _) ?_
+        gcongr
+        exact norm_add_le _ _
+    _ < ε := by
+        have hle : ε / (4 * M) ≤ ε / 4 := by
+          apply div_le_div_of_nonneg_left hε.le (by norm_num)
+          nlinarith
+        have hylt : ‖(y : E) - x‖ < ε / 4 := lt_of_lt_of_le hy hle
+        linarith
+
+/-! ### The semigroup -/
+
+include h in
+/-- **The `C₀`-semigroup generated by an `m`-dissipative operator.** -/
+noncomputable def limSemigroup : C0Semigroup 𝕜 E where
+  toFun := h.limOp
+  map_zero' := h.limOp_zero
+  map_add' _ _ hs ht := h.limOp_add hs ht
+  tendsto_zero' := h.tendsto_limOp_zero
+
+@[simp] lemma limSemigroup_apply (t : ℝ) : h.limSemigroup t = h.limOp t := rfl
 
 end LinearPMap.IsMQuasiDissipative
