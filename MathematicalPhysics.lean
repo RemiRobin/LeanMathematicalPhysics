@@ -1,3 +1,4 @@
+import MathematicalPhysics.OperatorSemigroup.Instances
 import MathematicalPhysics.OperatorSemigroup.Defs
 import MathematicalPhysics.OperatorSemigroup.Bounded
 import MathematicalPhysics.OperatorSemigroup.Integral
