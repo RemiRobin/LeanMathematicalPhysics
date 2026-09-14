@@ -90,7 +90,114 @@ Lumer–Phillips. -/
 def quasiRange (ω lam : ℝ) (A : E →ₗ.[𝕜] E) : Set E :=
   Set.range fun x : A.domain => (lam + ω) • (x : E) - A x
 
+
 end LinearPMap
+
+/-! ### Closedness of the range
+
+The first step of Lumer–Phillips: for a *closed* quasi-dissipative operator, the range of
+`lam - (A - ω)` is closed.  Combined with the density hypothesis this upgrades "dense range"
+to "surjective", which is what the resolvent needs.
+-/
+
+section Range
+
+variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+  [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E]
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- **For a closed, `ω`-quasi dissipative operator the range of `lam - (A - ω)` is closed.**
+
+Dissipativity makes the preimages of a convergent sequence Cauchy — `lam ‖xₘ - xₙ‖ ≤ ‖yₘ - yₙ‖`
+— and closedness of `A` then puts the limit back in the domain. -/
+theorem LinearPMap.isClosed_quasiRange {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosed) {lam : ℝ} (hlam : 0 < lam) :
+    _root_.IsClosed (A.quasiRange ω lam) := by
+  refine IsSeqClosed.isClosed ?_
+  intro y z hy hz
+  simp only [LinearPMap.quasiRange, Set.mem_range] at hy
+  choose x hx using hy
+  -- Dissipativity transfers the Cauchy property from `y` to the preimages.
+  have hkey : ∀ m n : ℕ, lam * ‖(x m : E) - (x n : E)‖ ≤ ‖y m - y n‖ := by
+    intro m n
+    have h := hA lam hlam (x m - x n)
+    have e2 : (lam + ω) • ((x m : E) - (x n : E)) - A (x m - x n) = y m - y n := by
+      rw [A.map_sub, smul_sub, ← hx m, ← hx n]
+      abel
+    rw [show ((x m - x n : A.domain) : E) = (x m : E) - (x n : E) from rfl, e2] at h
+    exact h
+  have hcau : CauchySeq (fun n => (x n : E)) := by
+    rw [Metric.cauchySeq_iff]
+    intro ε hε
+    obtain ⟨N, hN⟩ := Metric.cauchySeq_iff.mp hz.cauchySeq (lam * ε) (by positivity)
+    refine ⟨N, fun m hm n hn => ?_⟩
+    have h1 := hkey m n
+    have h2 := hN m hm n hn
+    rw [dist_eq_norm] at h2 ⊢
+    nlinarith [h1, h2, hlam]
+  obtain ⟨w, hw⟩ := cauchySeq_tendsto_of_complete hcau
+  -- The images converge too, so the graph pins down the limit.
+  have hAx : Tendsto (fun n => A (x n)) atTop (𝓝 ((lam + ω) • w - z)) := by
+    refine Tendsto.congr (fun n => ?_) ((hw.const_smul (lam + ω)).sub hz)
+    rw [← hx n]
+    abel
+  have hgraph : ∀ n, ((x n : E), A (x n)) ∈ A.graph :=
+    fun n => (LinearPMap.mem_graph_iff _).mpr ⟨x n, rfl, rfl⟩
+  have hlim : ((w, (lam + ω) • w - z) : E × E) ∈ A.graph :=
+    _root_.IsClosed.isSeqClosed hcl hgraph (hw.prodMk_nhds hAx)
+  obtain ⟨u, hu1, hu2⟩ := (LinearPMap.mem_graph_iff _).mp hlim
+  refine ⟨u, ?_⟩
+  change (lam + ω) • (u : E) - A u = z
+  rw [hu1, hu2]
+  module
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- **A closed quasi-dissipative operator with dense range is surjective.**
+
+This is the step that turns the Lumer–Phillips hypothesis (dense range for one `lam`) into the
+surjectivity needed to build the resolvent. -/
+theorem LinearPMap.quasiRange_eq_univ {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosed) {lam : ℝ} (hlam : 0 < lam)
+    (hdense : Dense (A.quasiRange ω lam)) :
+    A.quasiRange ω lam = Set.univ :=
+  ((LinearPMap.isClosed_quasiRange hA hcl hlam).closure_eq).symm.trans hdense.closure_eq
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- Surjectivity in the form actually used: every `z` is `(lam - (A - ω)) u` for some `u` in
+the domain. -/
+theorem LinearPMap.exists_of_dense_quasiRange {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosed) {lam : ℝ} (hlam : 0 < lam)
+    (hdense : Dense (A.quasiRange ω lam)) (z : E) :
+    ∃ u : A.domain, (lam + ω) • (u : E) - A u = z := by
+  have hz : z ∈ A.quasiRange ω lam := by
+    rw [LinearPMap.quasiRange_eq_univ hA hcl hlam hdense]; trivial
+  exact hz
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- **The resolvent equation is uniquely solvable.**
+
+For a closed, `ω`-quasi dissipative `A` with dense range, `lam - (A - ω)` is a *bijection*
+from `D(A)` onto `E` for every `lam > 0`: surjectivity from `quasiRange_eq_univ`, injectivity
+from dissipativity.  This is the resolvent whose bound drives Hille–Yosida. -/
+theorem LinearPMap.existsUnique_resolvent {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosed) {lam : ℝ} (hlam : 0 < lam)
+    (hdense : Dense (A.quasiRange ω lam)) (z : E) :
+    ∃! u : A.domain, (lam + ω) • (u : E) - A u = z := by
+  obtain ⟨u, hu⟩ := LinearPMap.exists_of_dense_quasiRange hA hcl hlam hdense z
+  refine ⟨u, hu, fun v hv => ?_⟩
+  exact Subtype.ext (LinearPMap.injOn_of_isQuasiDissipative hA
+    (by linarith : ω < lam + ω) (hv.trans hu.symm))
+
+omit [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
+/-- **The resolvent is a contraction**: the solution of `(lam - (A - ω)) u = z` obeys
+`‖u‖ ≤ ‖z‖ / lam`.  Together with `existsUnique_resolvent` this says `‖R(lam)‖ ≤ 1/lam`. -/
+theorem LinearPMap.norm_le_of_resolvent {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hA : A.IsQuasiDissipative ω) {lam : ℝ} (hlam : 0 < lam) {u : A.domain} {z : E}
+    (hu : (lam + ω) • (u : E) - A u = z) : lam * ‖(u : E)‖ ≤ ‖z‖ := by
+  have h := hA lam hlam u
+  rwa [hu] at h
+
+end Range
 
 namespace C0Semigroup
 
