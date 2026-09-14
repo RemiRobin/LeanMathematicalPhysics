@@ -8,6 +8,7 @@ import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.OperatorSemigroup.Yosida
 import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
+import MathematicalPhysics.OperatorSemigroup.Laplace
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
 import MathematicalPhysics.TraceClass.Polar
