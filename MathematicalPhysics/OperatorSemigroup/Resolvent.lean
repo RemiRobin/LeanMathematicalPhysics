@@ -180,6 +180,9 @@ noncomputable def res (μ : ℝ) : E →L[𝕜] E := if hμ : ω < μ then h.res
 
 lemma res_of_lt {μ : ℝ} (hμ : ω < μ) : h.res μ = h.resolvent hμ := dif_pos hμ
 
+lemma norm_res_le {μ : ℝ} (hμ : ω < μ) : ‖h.res μ‖ ≤ (μ - ω)⁻¹ := by
+  rw [h.res_of_lt hμ]; exact h.norm_resolvent_le hμ
+
 lemma norm_res_apply_le {μ : ℝ} (hμ : ω < μ) (z : E) :
     ‖h.res μ z‖ ≤ (μ - ω)⁻¹ * ‖z‖ := by
   rw [h.res_of_lt hμ]
@@ -242,13 +245,54 @@ theorem tendsto_smul_res (z : E) :
         have := hb1; have := hb2; have := hb3; have := hzx; have := hx
         linarith
 
+/-! ### The first resolvent identity -/
+
+/-- `R(μ)` is a left inverse of `μ - A` on the domain. -/
+lemma resolvent_apply_sub {μ : ℝ} (hμ : ω < μ) (u : A.domain) :
+    h.res μ (μ • (u : E) - A u) = (u : E) := by
+  rw [h.res_of_lt hμ, h.resolvent_apply]
+  exact congrArg (fun v : A.domain => (v : E))
+    (h.resolventDom_eq hμ (z := μ • (u : E) - A u) rfl).symm
+
+/-- **The first resolvent identity** `R(μ) - R(ν) = (ν - μ) R(μ) R(ν)`. -/
+theorem res_sub_res {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) (z : E) :
+    h.res μ z - h.res ν z = (ν - μ) • h.res μ (h.res ν z) := by
+  set u : A.domain := h.resolventDom hν z with hu
+  have hspec : ν • (u : E) - A u = z := h.resolventDom_spec hν z
+  have hres : h.res ν z = (u : E) := by rw [h.res_of_lt hν, h.resolvent_apply]
+  -- Decompose `z` so that `R μ` can be applied to a resolvent equation for `μ`.
+  have hz : z = (μ • (u : E) - A u) + (ν - μ) • (u : E) := by
+    rw [← hspec]; module
+  have hadd : h.res μ z = (u : E) + (ν - μ) • h.res μ (u : E) := by
+    conv_lhs => rw [hz]
+    have e : h.res μ ((μ • (u : E) - A u) + (ν - μ) • (u : E))
+        = h.res μ (μ • (u : E) - A u) + h.res μ ((ν - μ) • (u : E)) := by simp
+    rw [e, h.resolvent_apply_sub hμ u, ContinuousLinearMap.map_smul_of_tower]
+  rw [hadd, hres]
+  abel
+
+/-- Resolvents at different points commute. -/
+theorem commute_res {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) :
+    Commute (h.res μ) (h.res ν) := by
+  rcases eq_or_ne μ ν with rfl | hne
+  · exact Commute.refl _
+  · have hsub : (ν - μ) ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
+    refine ContinuousLinearMap.ext fun z => ?_
+    have e1 := h.res_sub_res hμ hν z
+    have e2 := h.res_sub_res hν hμ z
+    have key : (ν - μ) • h.res μ (h.res ν z) = (ν - μ) • h.res ν (h.res μ z) := by
+      rw [← e1, show (ν - μ) = -(μ - ν) by ring, neg_smul, ← e2]
+      abel
+    have := smul_right_injective E hsub key
+    exact this
+
 /-! ### The Yosida approximation -/
 
 include h in
 /-- The **Yosida approximation** `A_μ = μ² R(μ) - μ`, a *bounded* operator which converges
 strongly to `A` on the domain.  The whole point is that `exp(t A_μ)` makes sense. -/
 noncomputable def yosida (μ : ℝ) : E →L[𝕜] E :=
-  μ • (μ • h.res μ - ContinuousLinearMap.id 𝕜 E)
+  μ • (μ • h.res μ - 1)
 
 lemma yosida_apply (μ : ℝ) (z : E) : h.yosida μ z = μ • (μ • h.res μ z - z) := by
   simp [yosida]
@@ -265,6 +309,16 @@ theorem tendsto_yosida (x : A.domain) :
   refine (h.tendsto_smul_res (A x)).congr' ?_
   filter_upwards [Filter.eventually_gt_atTop ω] with μ hμ
   exact (h.yosida_apply_dom hμ x).symm
+
+/-- **The Yosida approximations at different points commute.**  This is what allows the
+interpolation `s ↦ exp(s A_μ) exp((t-s) A_ν)` to be differentiated. -/
+theorem commute_yosida {μ ν : ℝ} (hμ : ω < μ) (hν : ω < ν) :
+    Commute (h.yosida μ) (h.yosida ν) := by
+  have hc : Commute (μ • h.res μ) (ν • h.res ν) :=
+    ((h.commute_res hμ hν).smul_left μ).smul_right ν
+  have h1 : Commute (μ • h.res μ - 1) (ν • h.res ν - 1) :=
+    (hc.sub_right (Commute.one_right _)).sub_left (Commute.one_left _)
+  exact (h1.smul_left μ).smul_right ν
 
 end IsMQuasiDissipative
 

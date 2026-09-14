@@ -78,6 +78,17 @@ theorem norm_exp_le (a : E →L[𝕜] E) : ‖exp a‖ ≤ Real.exp ‖a‖ := b
         rw [Real.exp_eq_exp_ℝ, exp_eq_tsum ℝ]
         simp [smul_eq_mul]
 
+omit [CompleteSpace E] in
+/-- `exp (c • 1) = exp c • 1` for a real scalar: the exponential of a multiple of the identity
+is scalar.  Needs the `NormedAlgebra ℝ` instance from
+`MathematicalPhysics.OperatorSemigroup.Instances`. -/
+theorem exp_smul_one (c : ℝ) :
+    exp (c • (1 : E →L[𝕜] E)) = Real.exp c • (1 : E →L[𝕜] E) := by
+  have h1 := NormedSpace.algebraMap_exp_comm (𝔸 := E →L[𝕜] E) c
+  rw [Algebra.algebraMap_eq_smul_one, Algebra.algebraMap_eq_smul_one] at h1
+  rw [show Real.exp c = NormedSpace.exp c from congrFun Real.exp_eq_exp_ℝ c]
+  exact h1.symm
+
 /-- **`t ↦ exp (t B)` is differentiable in real time**, with derivative `exp (t B) B`. -/
 theorem hasDerivAt_expOp (B : E →L[𝕜] E) (t : ℝ) :
     HasDerivAt (fun u : ℝ => exp (u • B)) (exp (t • B) * B) t :=
