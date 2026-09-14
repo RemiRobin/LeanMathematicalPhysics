@@ -313,4 +313,151 @@ noncomputable def limSemigroup : C0Semigroup 𝕜 E where
 
 @[simp] lemma limSemigroup_apply (t : ℝ) : h.limSemigroup t = h.limOp t := rfl
 
+/-! ### Uniform convergence on compact time intervals -/
+
+lemma norm_limOp_apply_le {s : ℝ} (hs : 0 ≤ s) (w : E) :
+    ‖h.limOp s w‖ ≤ Real.exp (2 * |ω| * s) * ‖w‖ := by
+  have := h.norm_limFun_le s w
+  rwa [max_eq_left hs] at this
+
+/-- **Uniform convergence on compact time intervals**, for every vector.  The rate is not
+uniform in `x`, but for a fixed `x` it is uniform in `t ∈ [0, t₀]` — which is all the
+integral arguments below need. -/
+lemma exists_forall_norm_limOp_sub_Tn_lt (x : E) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) {ε : ℝ} (hε : 0 < ε) :
+    ∃ N : ℕ, ∀ n ≥ N, ∀ s ∈ Icc (0 : ℝ) t₀, ‖h.limOp s x - h.Tn n s x‖ < ε := by
+  set M := Real.exp (2 * |ω| * t₀) with hMdef
+  have hM0 : (0 : ℝ) < M := Real.exp_pos _
+  have hMs : ∀ s ∈ Icc (0 : ℝ) t₀, Real.exp (2 * |ω| * s) ≤ M := by
+    intro s hs
+    exact Real.exp_le_exp.mpr (by nlinarith [abs_nonneg ω, hs.1, hs.2])
+  obtain ⟨y, hy⟩ : ∃ y : A.domain, ‖x - (y : E)‖ < ε / (8 * M) := by
+    obtain ⟨w, hw, hwd⟩ := Metric.mem_closure_iff.mp (h.denseDomain x) (ε / (8 * M))
+      (by positivity)
+    exact ⟨⟨w, hw⟩, by rwa [← dist_eq_norm]⟩
+  obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp (h.tendsto_yosidaSeq y)
+    (ε / (2 * (t₀ * M + 1))) (by positivity)
+  refine ⟨N, fun n hn s hs => ?_⟩
+  have hs0 : (0 : ℝ) ≤ s := hs.1
+  have hMs' := hMs s hs
+  have hyn : ‖A y - h.yosida (muSeq ω n) (y : E)‖ < ε / (2 * (t₀ * M + 1)) := by
+    have := hN n hn; rwa [dist_eq_norm'] at this
+  -- split into three
+  have hsplit : h.limOp s x - h.Tn n s x
+      = h.limOp s (x - (y : E)) + (h.limOp s (y : E) - h.Tn n s (y : E))
+        + h.Tn n s ((y : E) - x) := by
+    have e1 : h.limOp s (x - (y : E)) = h.limOp s x - h.limOp s (y : E) := by simp
+    have e2 : h.Tn n s ((y : E) - x) = h.Tn n s (y : E) - h.Tn n s x := by simp
+    rw [e1, e2]; abel
+  have hxy : ‖(y : E) - x‖ = ‖x - (y : E)‖ := by rw [← norm_neg]; congr 1; abel
+  have b1 : ‖h.limOp s (x - (y : E))‖ ≤ M * ‖x - (y : E)‖ :=
+    le_trans (h.norm_limOp_apply_le hs0 _) (mul_le_mul_of_nonneg_right hMs' (norm_nonneg _))
+  have b3 : ‖h.Tn n s ((y : E) - x)‖ ≤ M * ‖x - (y : E)‖ := by
+    rw [← hxy]
+    exact le_trans (h.norm_Tn_apply_le hs0 n _)
+      (mul_le_mul_of_nonneg_right hMs' (norm_nonneg _))
+  have b2 : ‖h.limOp s (y : E) - h.Tn n s (y : E)‖
+      ≤ t₀ * M * ‖A y - h.yosida (muSeq ω n) (y : E)‖ := by
+    refine le_trans (h.norm_limOp_sub_Tn_le_dom hs0 y n) ?_
+    refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
+    exact mul_le_mul hs.2 hMs' (Real.exp_pos _).le (le_trans hs0 hs.2)
+  -- combine
+  have c1 : M * ‖x - (y : E)‖ < ε / 8 := by
+    calc M * ‖x - (y : E)‖ < M * (ε / (8 * M)) := mul_lt_mul_of_pos_left hy hM0
+      _ = ε / 8 := by field_simp
+  have c2 : t₀ * M * ‖A y - h.yosida (muSeq ω n) (y : E)‖ < ε / 2 := by
+    have ht0M : (0 : ℝ) ≤ t₀ * M := by positivity
+    calc t₀ * M * ‖A y - h.yosida (muSeq ω n) (y : E)‖
+        ≤ (t₀ * M + 1) * ‖A y - h.yosida (muSeq ω n) (y : E)‖ := by
+          refine mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
+      _ < (t₀ * M + 1) * (ε / (2 * (t₀ * M + 1))) :=
+          mul_lt_mul_of_pos_left hyn (by positivity)
+      _ = ε / 2 := by field_simp
+  rw [hsplit]
+  calc ‖h.limOp s (x - (y : E)) + (h.limOp s (y : E) - h.Tn n s (y : E))
+        + h.Tn n s ((y : E) - x)‖
+      ≤ ‖h.limOp s (x - (y : E))‖ + ‖h.limOp s (y : E) - h.Tn n s (y : E)‖
+        + ‖h.Tn n s ((y : E) - x)‖ :=
+        le_trans (norm_add_le _ _) (by gcongr; exact norm_add_le _ _)
+    _ < ε := by linarith
+
+/-! ### The generator of the limit semigroup contains `A` -/
+
+/-- The integrals of the approximating semigroups converge. -/
+lemma tendsto_integral_Tn (x : A.domain) {t : ℝ} (ht : 0 ≤ t) :
+    Tendsto (fun n => ∫ s in (0 : ℝ)..t, h.Tn n s (h.yosida (muSeq ω n) (x : E))) atTop
+      (𝓝 (∫ s in (0 : ℝ)..t, h.limSemigroup s (A x))) := by
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  set M := Real.exp (2 * |ω| * t) with hMdef
+  have hM0 : (0 : ℝ) < M := Real.exp_pos _
+  have hMs : ∀ s ∈ Icc (0 : ℝ) t, Real.exp (2 * |ω| * s) ≤ M := fun s hs =>
+    Real.exp_le_exp.mpr (by nlinarith [abs_nonneg ω, hs.1, hs.2])
+  -- the Yosida error
+  obtain ⟨N₁, hN₁⟩ := Metric.tendsto_atTop.mp (h.tendsto_yosidaSeq x)
+    (ε / (2 * (t + 1) * M)) (by positivity)
+  -- the semigroup error, uniform on `[0, t]`
+  obtain ⟨N₂, hN₂⟩ := h.exists_forall_norm_limOp_sub_Tn_lt (A x) ht
+    (show (0 : ℝ) < ε / (2 * (t + 1)) by positivity)
+  refine ⟨max N₁ N₂, fun n hn => ?_⟩
+  have hn₁ : N₁ ≤ n := le_trans (le_max_left _ _) hn
+  have hn₂ : N₂ ≤ n := le_trans (le_max_right _ _) hn
+  have hi1 : IntervalIntegrable (fun s => h.Tn n s (h.yosida (muSeq ω n) (x : E)))
+      MeasureTheory.volume 0 t := (h.Tn n).intervalIntegrable_apply _ le_rfl ht
+  have hi2 : IntervalIntegrable (fun s => h.limSemigroup s (A x)) MeasureTheory.volume 0 t :=
+    h.limSemigroup.intervalIntegrable_apply _ le_rfl ht
+  rw [dist_eq_norm, ← intervalIntegral.integral_sub hi1 hi2]
+  have hbound : ∀ s ∈ Set.uIoc (0 : ℝ) t,
+      ‖h.Tn n s (h.yosida (muSeq ω n) (x : E)) - h.limSemigroup s (A x)‖ ≤ ε / (t + 1) := by
+    intro s hs
+    rw [Set.uIoc_of_le ht] at hs
+    have hmem : s ∈ Icc (0 : ℝ) t := ⟨hs.1.le, hs.2⟩
+    have e : h.Tn n s (h.yosida (muSeq ω n) (x : E)) - h.limSemigroup s (A x)
+        = h.Tn n s (h.yosida (muSeq ω n) (x : E) - A x)
+          + (h.Tn n s (A x) - h.limOp s (A x)) := by
+      have e0 : h.Tn n s (h.yosida (muSeq ω n) (x : E) - A x)
+          = h.Tn n s (h.yosida (muSeq ω n) (x : E)) - h.Tn n s (A x) := by simp
+      rw [e0]; simp only [limSemigroup_apply]; abel
+    have b1 : ‖h.Tn n s (h.yosida (muSeq ω n) (x : E) - A x)‖
+        ≤ M * ‖h.yosida (muSeq ω n) (x : E) - A x‖ :=
+      le_trans (h.norm_Tn_apply_le hmem.1 n _)
+        (mul_le_mul_of_nonneg_right (hMs s hmem) (norm_nonneg _))
+    have b2 : ‖h.Tn n s (A x) - h.limOp s (A x)‖ < ε / (2 * (t + 1)) := by
+      have := hN₂ n hn₂ s hmem
+      rwa [← norm_neg, neg_sub] at this
+    have b1' : M * ‖h.yosida (muSeq ω n) (x : E) - A x‖ < ε / (2 * (t + 1)) := by
+      have hd : ‖h.yosida (muSeq ω n) (x : E) - A x‖ < ε / (2 * (t + 1) * M) := by
+        have := hN₁ n hn₁; rwa [dist_eq_norm] at this
+      calc M * ‖h.yosida (muSeq ω n) (x : E) - A x‖
+          < M * (ε / (2 * (t + 1) * M)) := mul_lt_mul_of_pos_left hd hM0
+        _ = ε / (2 * (t + 1)) := by field_simp
+    rw [e]
+    refine le_trans (norm_add_le _ _) ?_
+    have : ε / (2 * (t + 1)) + ε / (2 * (t + 1)) = ε / (t + 1) := by field_simp; ring
+    linarith
+  refine lt_of_le_of_lt (intervalIntegral.norm_integral_le_of_norm_le_const hbound) ?_
+  rw [sub_zero, abs_of_nonneg ht, div_mul_eq_mul_div, div_lt_iff₀ (by linarith)]
+  nlinarith [hε]
+
+/-- The integrated Cauchy-problem identity for the limit semigroup. -/
+lemma limOp_sub_eq_integral (x : A.domain) {t : ℝ} (ht : 0 ≤ t) :
+    h.limOp t (x : E) - (x : E) = ∫ s in (0 : ℝ)..t, h.limSemigroup s (A x) := by
+  have key : ∀ n : ℕ, h.Tn n t (x : E) - (x : E)
+      = ∫ s in (0 : ℝ)..t, h.Tn n s (h.yosida (muSeq ω n) (x : E)) :=
+    fun n => (h.Tn n).sub_eq_integral
+      (C0Semigroup.hasGeneratorAt_ofBounded (h.yosida (muSeq ω n)) (x : E)) ht
+  refine tendsto_nhds_unique
+    ((h.tendsto_Tn_limOp ht (x : E)).sub tendsto_const_nhds) ?_
+  exact (h.tendsto_integral_Tn x ht).congr fun n => (key n).symm
+
+/-- **`A` is contained in the generator of the limit semigroup.** -/
+theorem hasGeneratorAt_limSemigroup (x : A.domain) :
+    h.limSemigroup.HasGeneratorAt (x : E) (A x) := by
+  have havg := h.limSemigroup.tendsto_average_apply (A x) (le_refl (0 : ℝ))
+  rw [C0Semigroup.apply_zero] at havg
+  simp only [zero_add] at havg
+  refine havg.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with t htpos
+  rw [← h.limOp_sub_eq_integral x (le_of_lt htpos)]
+  rfl
+
 end LinearPMap.IsMQuasiDissipative
