@@ -7,6 +7,8 @@ import MathematicalPhysics.OperatorSemigroup.Defs
 import Mathlib.Analysis.SpecialFunctions.Exponential
 import Mathlib.Analysis.Calculus.Deriv.Comp
 import Mathlib.Analysis.Calculus.Deriv.Slope
+import Mathlib.Topology.Algebra.InfiniteSum.Order
+import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
 # Bounded operators generate semigroups
@@ -52,6 +54,29 @@ theorem exp_add_of_commute_op {x y : E →L[𝕜] E} (hxy : Commute x y) :
   exp_add_of_commute_of_mem_ball (𝕂 := 𝕜) hxy
     ((expSeries_radius_eq_top 𝕜 (E →L[𝕜] E)).symm ▸ edist_lt_top _ _)
     ((expSeries_radius_eq_top 𝕜 (E →L[𝕜] E)).symm ▸ edist_lt_top _ _)
+
+omit [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
+/-- **`‖exp a‖ ≤ exp ‖a‖`.**  Not in Mathlib; proved termwise from the exponential series. -/
+theorem norm_exp_le (a : E →L[𝕜] E) : ‖exp a‖ ≤ Real.exp ‖a‖ := by
+  have hsum : Summable fun n : ℕ => ‖((n.factorial : 𝕜))⁻¹ • a ^ n‖ :=
+    norm_expSeries_summable' (𝕂 := 𝕜) a
+  have hsum2 : Summable fun n : ℕ => ((n.factorial : ℝ))⁻¹ * ‖a‖ ^ n := by
+    simpa [div_eq_inv_mul] using Real.summable_pow_div_factorial ‖a‖
+  have hterm : ∀ n : ℕ, ‖((n.factorial : 𝕜))⁻¹ • a ^ n‖ ≤ ((n.factorial : ℝ))⁻¹ * ‖a‖ ^ n := by
+    intro n
+    rw [norm_smul, norm_inv, RCLike.norm_natCast]
+    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+    rcases Nat.eq_zero_or_pos n with hn | hn
+    · subst hn
+      rw [pow_zero, pow_zero]
+      exact ContinuousLinearMap.norm_id_le
+    · exact norm_pow_le' a hn
+  calc ‖exp a‖ = ‖∑' n : ℕ, ((n.factorial : 𝕜))⁻¹ • a ^ n‖ := by rw [exp_eq_tsum 𝕜]
+    _ ≤ ∑' n : ℕ, ‖((n.factorial : 𝕜))⁻¹ • a ^ n‖ := norm_tsum_le_tsum_norm hsum
+    _ ≤ ∑' n : ℕ, ((n.factorial : ℝ))⁻¹ * ‖a‖ ^ n := Summable.tsum_mono hsum hsum2 hterm
+    _ = Real.exp ‖a‖ := by
+        rw [Real.exp_eq_exp_ℝ, exp_eq_tsum ℝ]
+        simp [smul_eq_mul]
 
 /-- **`t ↦ exp (t B)` is differentiable in real time**, with derivative `exp (t B) B`. -/
 theorem hasDerivAt_expOp (B : E →L[𝕜] E) (t : ℝ) :
