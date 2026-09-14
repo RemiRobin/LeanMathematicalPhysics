@@ -3,6 +3,7 @@ import MathematicalPhysics.OperatorSemigroup.Bounded
 import MathematicalPhysics.OperatorSemigroup.Integral
 import MathematicalPhysics.OperatorSemigroup.Dissipative
 import MathematicalPhysics.OperatorSemigroup.Resolvent
+import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
 import MathematicalPhysics.Bosonic.Fock

@@ -167,6 +167,105 @@ theorem norm_smul_resolvent_sub_le (x : A.domain) :
     _ ≤ (μ - ω)⁻¹ * ‖A x‖ :=
         mul_le_mul_of_nonneg_right (h.norm_resolvent_le hμ) (norm_nonneg _)
 
+/-! ### The resolvent as a total function of `μ`
+
+`resolvent` depends on the proof `hμ : ω < μ`, so `fun μ => resolvent hμ` is not a function of
+`μ` and no `Tendsto` statement can mention it.  `res` is the same operator extended by `0` to
+`μ ≤ ω`, which fixes that.
+-/
+
+include h in
+/-- The resolvent as a total function of `μ`, junk (zero) below `ω`. -/
+noncomputable def res (μ : ℝ) : E →L[𝕜] E := if hμ : ω < μ then h.resolvent hμ else 0
+
+lemma res_of_lt {μ : ℝ} (hμ : ω < μ) : h.res μ = h.resolvent hμ := dif_pos hμ
+
+lemma norm_res_apply_le {μ : ℝ} (hμ : ω < μ) (z : E) :
+    ‖h.res μ z‖ ≤ (μ - ω)⁻¹ * ‖z‖ := by
+  rw [h.res_of_lt hμ]
+  exact le_trans ((h.resolvent hμ).le_opNorm z)
+    (mul_le_mul_of_nonneg_right (h.norm_resolvent_le hμ) (norm_nonneg _))
+
+/-- The uniform bound `‖μ R(μ)‖ ≤ 2` once `μ` is past `ω + |ω|`.  This is what lets the
+convergence `μ R(μ) → 1` be extended from the domain to all of `E`. -/
+lemma norm_smul_res_le {μ : ℝ} (hμ : ω < μ) (hω : ω + |ω| ≤ μ) (z : E) :
+    ‖μ • h.res μ z‖ ≤ 2 * ‖z‖ := by
+  have hlam : (0 : ℝ) < μ - ω := by linarith
+  have hμnn : (0 : ℝ) ≤ μ := by cases abs_cases ω <;> linarith
+  have h1 := h.norm_res_apply_le hμ z
+  have h2 : μ * (μ - ω)⁻¹ ≤ 2 := by
+    rw [mul_inv_le_iff₀ hlam]
+    cases abs_cases ω <;> linarith
+  rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hμnn]
+  calc μ * ‖h.res μ z‖ ≤ μ * ((μ - ω)⁻¹ * ‖z‖) :=
+        mul_le_mul_of_nonneg_left h1 hμnn
+    _ = (μ * (μ - ω)⁻¹) * ‖z‖ := by ring
+    _ ≤ 2 * ‖z‖ := mul_le_mul_of_nonneg_right h2 (norm_nonneg _)
+
+/-- **`μ R(μ) z → z` for every `z`**, by density of the domain and the uniform bound. -/
+theorem tendsto_smul_res (z : E) :
+    Filter.Tendsto (fun μ : ℝ => μ • h.res μ z) Filter.atTop (𝓝 z) := by
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  -- Approximate `z` from the domain.
+  obtain ⟨x, hx⟩ : ∃ x : A.domain, ‖(x : E) - z‖ < ε / 4 := by
+    obtain ⟨w, hw, hwd⟩ := Metric.mem_closure_iff.mp (h.denseDomain z) (ε / 4) (by positivity)
+    exact ⟨⟨w, hw⟩, by rw [← dist_eq_norm, dist_comm]; exact hwd⟩
+  refine ⟨max (ω + |ω| + 1) (ω + 1 + 4 * (‖A x‖ + 1) / ε), fun μ hμM => ?_⟩
+  have hM1 : ω + |ω| + 1 ≤ μ := le_trans (le_max_left _ _) hμM
+  have hM2 : ω + 1 + 4 * (‖A x‖ + 1) / ε ≤ μ := le_trans (le_max_right _ _) hμM
+  have hμω : ω < μ := by cases abs_cases ω <;> linarith
+  have hlam : (0 : ℝ) < μ - ω := by linarith
+  -- Split into three pieces.
+  have hsplit : μ • h.res μ z - z
+      = μ • h.res μ (z - (x : E)) + (μ • h.res μ (x : E) - (x : E)) + ((x : E) - z) := by
+    have hms : h.res μ (z - (x : E)) = h.res μ z - h.res μ (x : E) := by simp
+    rw [hms, smul_sub]
+    abel
+  have hb1 : ‖μ • h.res μ (z - (x : E))‖ ≤ 2 * ‖z - (x : E)‖ :=
+    h.norm_smul_res_le hμω (by linarith) _
+  have hb2 : ‖μ • h.res μ (x : E) - (x : E)‖ ≤ (μ - ω)⁻¹ * ‖A x‖ := by
+    rw [h.res_of_lt hμω]
+    exact h.norm_smul_resolvent_sub_le hμω x
+  have hzx : ‖z - (x : E)‖ < ε / 4 := by rwa [← norm_neg, neg_sub]
+  have hb3 : (μ - ω)⁻¹ * ‖A x‖ < ε / 4 := by
+    rw [inv_mul_eq_div, div_lt_iff₀ hlam]
+    have hpos : (0 : ℝ) < ε := hε
+    have : 4 * (‖A x‖ + 1) / ε ≤ μ - ω := by linarith
+    rw [div_le_iff₀ hpos] at this
+    nlinarith [norm_nonneg (A x)]
+  rw [dist_eq_norm, hsplit]
+  calc ‖μ • h.res μ (z - (x : E)) + (μ • h.res μ (x : E) - (x : E)) + ((x : E) - z)‖
+      ≤ ‖μ • h.res μ (z - (x : E))‖ + ‖μ • h.res μ (x : E) - (x : E)‖ + ‖(x : E) - z‖ :=
+        le_trans (norm_add_le _ _) (by gcongr; exact norm_add_le _ _)
+    _ < ε := by
+        have := hb1; have := hb2; have := hb3; have := hzx; have := hx
+        linarith
+
+/-! ### The Yosida approximation -/
+
+include h in
+/-- The **Yosida approximation** `A_μ = μ² R(μ) - μ`, a *bounded* operator which converges
+strongly to `A` on the domain.  The whole point is that `exp(t A_μ)` makes sense. -/
+noncomputable def yosida (μ : ℝ) : E →L[𝕜] E :=
+  μ • (μ • h.res μ - ContinuousLinearMap.id 𝕜 E)
+
+lemma yosida_apply (μ : ℝ) (z : E) : h.yosida μ z = μ • (μ • h.res μ z - z) := by
+  simp [yosida]
+
+/-- On the domain the Yosida approximation is `A_μ x = μ R(μ) (A x)`. -/
+lemma yosida_apply_dom {μ : ℝ} (hμ : ω < μ) (x : A.domain) :
+    h.yosida μ (x : E) = μ • h.res μ (A x) := by
+  rw [h.yosida_apply, h.res_of_lt hμ, h.smul_resolvent_sub hμ x]
+
+/-- **`A_μ x → A x` as `μ → ∞`**, for `x` in the domain.  This is the sense in which the
+bounded operators `A_μ` approximate the unbounded `A`. -/
+theorem tendsto_yosida (x : A.domain) :
+    Filter.Tendsto (fun μ : ℝ => h.yosida μ (x : E)) Filter.atTop (𝓝 (A x)) := by
+  refine (h.tendsto_smul_res (A x)).congr' ?_
+  filter_upwards [Filter.eventually_gt_atTop ω] with μ hμ
+  exact (h.yosida_apply_dom hμ x).symm
+
 end IsMQuasiDissipative
 
 end LinearPMap
