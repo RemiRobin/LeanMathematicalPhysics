@@ -29,8 +29,10 @@ closes the remaining gaps of `OperatorSemigroup.Dissipative`.
 
 ## Main results
 
-* `C0Semigroup.hasGeneratorAt_laplace` — `R(lam) y ∈ D(A)` and `lam R(lam) y - A (R(lam) y) = y`.
-* `C0Semigroup.laplace_apply_sub` — `R(lam) (lam x - A x) = x` for `x ∈ D(A)`.
+* `C0Semigroup.HasExpBound.hasGeneratorAt_laplaceFun` — `R(lam) y ∈ D(A)`, with
+  `A (R(lam) y) = lam R(lam) y - y`.
+* `C0Semigroup.HasExpBound.laplaceFun_apply_sub` — `R(lam) (lam x - A x) = x` for `x ∈ D(A)`.
+* `LinearPMap.IsQuasiDissipative.closure` — quasi-dissipativity survives closure.
 * `C0Semigroup.ext_of_generator_eq` — **the generator determines the semigroup.**
 * `LinearPMap.hille_yosida` — Theorem 2.5.
 * `LinearPMap.lumer_phillips` — Theorem 2.7.
@@ -221,6 +223,8 @@ noncomputable def laplace (hT : T.HasExpBound M w) (hlam : w < lam) : E →L[�
       map_smul' := fun c y => T.laplaceFun_smul lam c y }
     (M / (lam - w)) (hT.norm_laplaceFun_le hlam)
 
+/-- The bounded operator `R(lam)` acts by the Laplace integral.  Deliberately not a `simp`
+lemma: unfolding the bundled operator defeats `map_add` and friends downstream. -/
 lemma laplace_apply (hT : T.HasExpBound M w) (hlam : w < lam) (y : E) :
     laplace hT hlam y = T.laplaceFun lam y := rfl
 
