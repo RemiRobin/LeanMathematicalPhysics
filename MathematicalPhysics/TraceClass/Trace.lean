@@ -42,8 +42,8 @@ and by the same "apply it twice" trick it gives basis independence.
 * `enorm_trace_mul_le` — `‖tr (V T)‖ ≤ ‖T‖₁` for `‖V‖ ≤ 1`.
 * `traceNorm_eq_iSup` — the **variational formula** (A2).
 * `traceNorm_add_le` — the **triangle inequality**, the reason A2 is worth having.
-* `traceNorm_smul`, `traceNorm_mul_le` — homogeneity, and `‖V T‖₁ ≤ ‖V‖ ‖T‖₁`, the ideal
-  property on the left (A4).
+* `traceNorm_smul`, `traceNorm_mul_le`, `traceNorm_mul_right_le` — homogeneity, and the
+  **ideal property** `‖V T‖₁ ≤ ‖V‖ ‖T‖₁`, `‖T V‖₁ ≤ ‖T‖₁ ‖V‖` (A4).
 * `trace_mul_comm` — **cyclicity** `tr (A B) = tr (B A)` for `A` trace class and `B` bounded
   (A5).  It is `hsInner_eq_hsInner_adjoint` with the two bases equal, applied twice to the
   factorisation `A = (U √|A|)(√|A|)`.
@@ -440,6 +440,53 @@ theorem traceNorm_mul_le (V T : H →L[ℂ] H) :
   rw [hcoe]
   have hle := traceNorm_mul_le_of_norm_le_one hWnorm T
   gcongr
+
+/-- **`‖T R‖₁ ≤ ‖T‖₁` for a contraction `R`**: the ideal property on the right.
+
+`|T R| = W⋆ T R` for `W = polar (T R)`, and the sandwich bound
+`∑ᵢ ‖⟪eᵢ, Q T R eᵢ⟫‖ ≤ ‖T‖₁` applies with `Q = W⋆` on the left and `R` on the right. -/
+theorem traceNorm_mul_right_le_of_norm_le_one (T : H →L[ℂ] H) {R : H →L[ℂ] H} (hR : ‖R‖ ≤ 1) :
+    traceNorm (T * R) ≤ traceNorm T := by
+  obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+  set W := star (polar (T * R)) with hWdef
+  rw [traceNorm_eq_tsum_enorm_inner_polar (T * R) b, ← hWdef]
+  have hassoc : ∀ i, (‖(inner ℂ (b i) ((W * (T * R)) (b i)) : ℂ)‖₊ : ℝ≥0∞) =
+      (‖(inner ℂ (b i) ((W * T * R) (b i)) : ℂ)‖₊ : ℝ≥0∞) := by
+    intro i
+    rw [mul_assoc]
+  rw [tsum_congr hassoc]
+  exact tsum_enorm_inner_sandwich_le_traceNorm T (norm_star_polar_le _) hR b
+
+/-- **`‖T V‖₁ ≤ ‖T‖₁ ‖V‖`** (A4, on the right).  Rescale `V` to a contraction, as on the
+left. -/
+theorem traceNorm_mul_right_le (T V : H →L[ℂ] H) :
+    traceNorm (T * V) ≤ traceNorm T * (‖V‖₊ : ℝ≥0∞) := by
+  rcases eq_or_ne V 0 with rfl | hV
+  · simp [traceNorm, CFC.abs_zero]
+  have hVpos : (0 : ℝ) < ‖V‖ := norm_pos_iff.mpr hV
+  set W : H →L[ℂ] H := ((‖V‖⁻¹ : ℝ) : ℂ) • V with hW
+  have hWnorm : ‖W‖ ≤ 1 := by
+    rw [hW, norm_smul, Complex.norm_real, norm_inv, norm_norm, inv_mul_cancel₀ hVpos.ne']
+  have hVW : T * V = ((‖V‖ : ℝ) : ℂ) • (T * W) := by
+    rw [hW, mul_smul_comm, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ hVpos.ne']
+    simp
+  rw [hVW, traceNorm_smul]
+  have hcoe : ‖(((‖V‖ : ℝ)) : ℂ)‖₊ = ‖V‖₊ := by
+    rw [← NNReal.coe_inj, coe_nnnorm, coe_nnnorm, Complex.norm_real, norm_norm]
+  rw [hcoe, mul_comm]
+  have hle := traceNorm_mul_right_le_of_norm_le_one T hWnorm
+  gcongr
+
+/-- **The trace-class operators are a two-sided ideal**: left multiplication by a bounded
+operator preserves trace class. -/
+theorem IsTraceClass.mul_left {T : H →L[ℂ] H} (hT : IsTraceClass T) (V : H →L[ℂ] H) :
+    IsTraceClass (V * T) :=
+  ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.coe_ne_top hT) (traceNorm_mul_le V T)
+
+/-- Right multiplication by a bounded operator preserves trace class. -/
+theorem IsTraceClass.mul_right {T : H →L[ℂ] H} (hT : IsTraceClass T) (V : H →L[ℂ] H) :
+    IsTraceClass (T * V) :=
+  ne_top_of_le_ne_top (ENNReal.mul_ne_top hT ENNReal.coe_ne_top) (traceNorm_mul_right_le T V)
 
 /-- Composing a Hilbert–Schmidt operator with a bounded one on the left keeps it
 Hilbert–Schmidt. -/

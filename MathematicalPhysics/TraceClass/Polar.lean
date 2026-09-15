@@ -47,9 +47,11 @@ Composing the extension with the orthogonal projection onto `polarSupport T` yie
 * `hsSum_eq_hsSum'`, `hsSum_mul_left_le`, `hsSum_mul_right_le` — the Hilbert–Schmidt sum is
   basis independent for every bounded operator, and shrinks under composition with a
   contraction on either side.
-* `tsum_enorm_inner_comp_le_traceNorm` — `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁` for every contraction
-  `R`, and its case `R = 1`, `tsum_enorm_inner_le_traceNorm`: the absolute convergence of the
-  trace of a trace-class operator.  This is the first dividend of the decomposition.
+* `tsum_enorm_inner_sandwich_le_traceNorm` — `∑ᵢ ‖⟪eᵢ, Q T R eᵢ⟫‖ ≤ ‖T‖₁` for any two
+  contractions `Q, R`, with the one-sided `tsum_enorm_inner_comp_le_traceNorm` and the bare
+  `tsum_enorm_inner_le_traceNorm` — the absolute convergence of the trace of a trace-class
+  operator — as special cases.  This is the first dividend of the decomposition, and every
+  later estimate on `‖·‖₁` goes through it.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -368,76 +370,89 @@ lemma inner_absSqrt_absSqrt (T : H →L[ℂ] H) (u x : H) :
   have h2 : (absSqrt T * absSqrt T) x = CFC.abs T x := by rw [absSqrt_mul_absSqrt]
   simpa [mul_apply_eq_comp] using h2
 
-/-- The diagonal matrix element of `R T` split by Cauchy–Schwarz:
-`⟪e, R T e⟫ = ⟪√|T| (R U)⋆ e, √|T| e⟫`, where `U = polar T`.  Taking `R = 1` recovers
+/-- The diagonal matrix element of `Q T R` split by Cauchy–Schwarz:
+`⟪e, Q T R e⟫ = ⟪√|T| (Q U)⋆ e, √|T| R e⟫`, where `U = polar T`.  Taking `Q = R = 1` recovers
 `inner_diag_eq`. -/
-lemma inner_comp_diag_eq (T R : H →L[ℂ] H) (x : H) :
-    (inner ℂ x ((R * T) x) : ℂ) =
-      inner ℂ ((absSqrt T * ContinuousLinearMap.adjoint (R * polar T)) x) (absSqrt T x) := by
+lemma inner_sandwich_diag_eq (T Q R : H →L[ℂ] H) (x : H) :
+    (inner ℂ x ((Q * T * R) x) : ℂ) =
+      inner ℂ ((absSqrt T * ContinuousLinearMap.adjoint (Q * polar T)) x) ((absSqrt T * R) x) := by
   simp only [mul_apply_eq_comp]
   rw [inner_absSqrt_absSqrt, ContinuousLinearMap.adjoint_inner_left, mul_apply_eq_comp,
     polar_apply_cfcAbs]
 
-/-- **The trace of `R T` converges absolutely, with `‖T‖₁` for bound**, for every contraction
-`R` and in every Hilbert basis: `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁`.
+/-- **`∑ᵢ ‖⟪eᵢ, Q T R eᵢ⟫‖ ≤ ‖T‖₁`** for any two contractions `Q, R`, in any Hilbert basis.
 
-Write `T = U |T|` and split `|T| = √|T| · √|T|`, so that `⟪e, R T e⟫ = ⟪√|T| (RU)⋆ e, √|T| e⟫`.
-Cauchy–Schwarz and `2ab ≤ a² + b²` bound `2‖⟪e, R T e⟫‖` by the sum of two Hilbert–Schmidt
-terms.  The second sums to `‖T‖₁` by definition of the trace norm; the first is the
-Hilbert–Schmidt sum of `√|T|` composed on the right with the contraction `(RU)⋆`, hence is at
-most `‖T‖₁` as well.
+Write `T = U |T|` and split `|T| = √|T| · √|T|`, so that
+`⟪e, Q T R e⟫ = ⟪√|T| (QU)⋆ e, √|T| R e⟫`.  Cauchy–Schwarz and `2ab ≤ a² + b²` bound
+`2‖⟪e, Q T R e⟫‖` by the sum of two Hilbert–Schmidt sums: that of `√|T|` composed on the right
+with `(QU)⋆`, and that of `√|T|` composed on the right with `R`.  Both are at most the
+Hilbert–Schmidt sum of `√|T|` itself, which *is* `‖T‖₁`.
 
-The free contraction `R` costs nothing here and buys a great deal later: with `R = 1` it is
-the absolute convergence of `tr T`, and with `R` ranging over the unit ball it is the `≥` half
-of the variational formula for `‖T‖₁`. -/
-theorem tsum_enorm_inner_comp_le_traceNorm (T : H →L[ℂ] H) {R : H →L[ℂ] H} (hR : ‖R‖ ≤ 1)
-    (b : HilbertBasis ι ℂ H) :
-    ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
+The two free contractions cost nothing here and buy a great deal later: `Q = R = 1` is the
+absolute convergence of `tr T`; letting `Q` range over the unit ball gives the `≥` half of the
+variational formula for `‖T‖₁`; and `R` gives the ideal property on the right. -/
+theorem tsum_enorm_inner_sandwich_le_traceNorm (T : H →L[ℂ] H) {Q R : H →L[ℂ] H}
+    (hQ : ‖Q‖ ≤ 1) (hR : ‖R‖ ≤ 1) (b : HilbertBasis ι ℂ H) :
+    ∑' i, (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
   set S := absSqrt T with hS
-  set A := S * ContinuousLinearMap.adjoint (R * polar T) with hA
-  -- Pointwise: `2‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖A eᵢ‖² + ‖S eᵢ‖²`, by Cauchy–Schwarz and `2ab ≤ a² + b²`.
-  have hpt : ∀ i : ι, 2 * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤
-      (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2 := by
+  set A := S * ContinuousLinearMap.adjoint (Q * polar T) with hA
+  set B := S * R with hB
+  -- Pointwise: `2‖⟪eᵢ, Q T R eᵢ⟫‖ ≤ ‖A eᵢ‖² + ‖B eᵢ‖²`, by Cauchy–Schwarz and `2ab ≤ a² + b²`.
+  have hpt : ∀ i : ι, 2 * (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞) ≤
+      (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖B (b i)‖₊ : ℝ≥0∞) ^ 2 := by
     intro i
-    have hcs : ‖inner ℂ (b i) ((R * T) (b i))‖ ≤ ‖A (b i)‖ * ‖S (b i)‖ := by
-      rw [inner_comp_diag_eq T R (b i), ← hS, ← hA]
+    have hcs : ‖inner ℂ (b i) ((Q * T * R) (b i))‖ ≤ ‖A (b i)‖ * ‖B (b i)‖ := by
+      rw [inner_sandwich_diag_eq T Q R (b i), ← hS, ← hA, ← hB]
       exact norm_inner_le_norm _ _
-    have hnn : 2 * ‖inner ℂ (b i) ((R * T) (b i))‖₊ ≤ ‖A (b i)‖₊ ^ 2 + ‖S (b i)‖₊ ^ 2 := by
-      -- Freeze the matrix element: `push_cast` would otherwise unfold `R * T` inside it.
-      set z : ℂ := inner ℂ (b i) ((R * T) (b i)) with hz
+    have hnn : 2 * ‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ ≤ ‖A (b i)‖₊ ^ 2 + ‖B (b i)‖₊ ^ 2 := by
+      -- Freeze the matrix element: `push_cast` would otherwise unfold `Q * T * R` inside it.
+      set z : ℂ := inner ℂ (b i) ((Q * T * R) (b i)) with hz
       rw [← NNReal.coe_le_coe]
       push_cast
-      nlinarith [sq_nonneg (‖A (b i)‖ - ‖S (b i)‖), hcs]
-    calc (2 : ℝ≥0∞) * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞)
-        = ((2 * ‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0) : ℝ≥0∞) := by push_cast; ring
-      _ ≤ ((‖A (b i)‖₊ ^ 2 + ‖S (b i)‖₊ ^ 2 : ℝ≥0) : ℝ≥0∞) := by exact_mod_cast hnn
-      _ = (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2 := by push_cast; ring
+      nlinarith [sq_nonneg (‖A (b i)‖ - ‖B (b i)‖), hcs]
+    calc (2 : ℝ≥0∞) * (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞)
+        = ((2 * ‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0) : ℝ≥0∞) := by push_cast; ring
+      _ ≤ ((‖A (b i)‖₊ ^ 2 + ‖B (b i)‖₊ ^ 2 : ℝ≥0) : ℝ≥0∞) := by exact_mod_cast hnn
+      _ = (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖B (b i)‖₊ : ℝ≥0∞) ^ 2 := by push_cast; ring
   have hSsum : hsSum S b = traceNorm T := hsSum_absSqrt T b
-  -- `∑ᵢ ‖A eᵢ‖² ≤ ∑ᵢ ‖√|T| eᵢ‖² = ‖T‖₁`, because `(RU)⋆` is a contraction.
+  -- `∑ᵢ ‖A eᵢ‖² ≤ ∑ᵢ ‖√|T| eᵢ‖² = ‖T‖₁`, because `(QU)⋆` is a contraction.
   have hAsum : hsSum A b ≤ traceNorm T := by
     rw [hA, ← hSsum]
     refine hsSum_mul_right_le ?_ b
     rw [ContinuousLinearMap.adjoint.norm_map]
     refine (norm_mul_le _ _).trans ?_
-    simpa using mul_le_mul hR (norm_polar_le T) (norm_nonneg _) zero_le_one
+    simpa using mul_le_mul hQ (norm_polar_le T) (norm_nonneg _) zero_le_one
+  have hBsum : hsSum B b ≤ traceNorm T := by
+    rw [hB, ← hSsum]
+    exact hsSum_mul_right_le hR b
   -- Assemble, then cancel the harmless factor `2`.
-  have hmain : 2 * ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤ 2 * traceNorm T := by
-    calc 2 * ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞)
-        = ∑' i, 2 * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) := ENNReal.tsum_mul_left.symm
-      _ ≤ ∑' i, ((‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2) :=
+  have hmain : 2 * ∑' i, (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞) ≤ 2 * traceNorm T := by
+    calc 2 * ∑' i, (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞)
+        = ∑' i, 2 * (‖inner ℂ (b i) ((Q * T * R) (b i))‖₊ : ℝ≥0∞) := ENNReal.tsum_mul_left.symm
+      _ ≤ ∑' i, ((‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖B (b i)‖₊ : ℝ≥0∞) ^ 2) :=
           ENNReal.tsum_le_tsum hpt
-      _ = hsSum A b + hsSum S b := ENNReal.tsum_add
-      _ ≤ traceNorm T + traceNorm T := add_le_add hAsum hSsum.le
+      _ = hsSum A b + hsSum B b := ENNReal.tsum_add
+      _ ≤ traceNorm T + traceNorm T := add_le_add hAsum hBsum
       _ = 2 * traceNorm T := (two_mul _).symm
   exact (ENNReal.mul_le_mul_iff_right two_ne_zero (by norm_num)).mp hmain
+
+omit [CompleteSpace H] in
+/-- `‖1‖ ≤ 1` for the identity operator, the neutral contraction. -/
+theorem norm_one_le_one : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+
+/-- **`∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁`** for a contraction `R` acting on the left: the case
+`R := Q`, `R := 1` of `tsum_enorm_inner_sandwich_le_traceNorm`. -/
+theorem tsum_enorm_inner_comp_le_traceNorm (T : H →L[ℂ] H) {R : H →L[ℂ] H} (hR : ‖R‖ ≤ 1)
+    (b : HilbertBasis ι ℂ H) :
+    ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
+  simpa using tsum_enorm_inner_sandwich_le_traceNorm T hR norm_one_le_one b
 
 /-- **The trace of a trace-class operator converges absolutely:**
 `∑ᵢ ‖⟪eᵢ, T eᵢ⟫‖ ≤ ‖T‖₁`, in any Hilbert basis.  The case `R = 1` of
 `tsum_enorm_inner_comp_le_traceNorm`. -/
 theorem tsum_enorm_inner_le_traceNorm (T : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
     ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
-  have hone : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
-  simpa using tsum_enorm_inner_comp_le_traceNorm T hone b
+  simpa using tsum_enorm_inner_comp_le_traceNorm T norm_one_le_one b
 
 omit [CompleteSpace H] in
 /-- The homogeneous form of `hsSum_mul_left_le`: composing on the left with `R` multiplies the
