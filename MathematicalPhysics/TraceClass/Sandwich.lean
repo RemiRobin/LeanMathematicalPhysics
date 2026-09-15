@@ -110,4 +110,99 @@ theorem trace_sandwich (V R : H →L[ℂ] H) (x : TraceClassOp H) :
   rw [toCLM_sandwich, mul_assoc R V x.toCLM]
   exact trace_mul_comm (x.isTraceClass.mul_left V) R
 
+/-! ### Sandwiching is additive, and multiplicative in each slot separately
+
+Enough structure to exponentiate a one-sided sandwich: `V ↦ sandwich V 1` is a continuous ring
+homomorphism, and `R ↦ sandwich 1 R` is one out of the *opposite* algebra (the right slot is
+contravariant, by `sandwich_comp`).
+-/
+
+theorem sandwich_add_left (V V' R : H →L[ℂ] H) :
+    sandwich (V + V') R = sandwich V R + sandwich V' R :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp [add_mul]
+
+theorem sandwich_add_right (V R R' : H →L[ℂ] H) :
+    sandwich V (R + R') = sandwich V R + sandwich V R' :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp [mul_add]
+
+theorem sandwich_zero_left (R : H →L[ℂ] H) : sandwich (0 : H →L[ℂ] H) R = 0 :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp
+
+theorem sandwich_zero_right (V : H →L[ℂ] H) : sandwich V (0 : H →L[ℂ] H) = 0 :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp
+
+theorem sandwich_sub_left (V V' R : H →L[ℂ] H) :
+    sandwich (V - V') R = sandwich V R - sandwich V' R :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp [sub_mul]
+
+theorem sandwich_sub_right (V R R' : H →L[ℂ] H) :
+    sandwich V (R - R') = sandwich V R - sandwich V R' :=
+  ContinuousLinearMap.ext fun x => toCLM_injective <| by simp [mul_sub]
+
+/-- `toCLM` is `ℝ`-linear too, the `ℝ`-action being the restriction of the `ℂ`-action. -/
+theorem toCLM_real_smul (c : ℝ) (T : TraceClassOp H) : (c • T).toCLM = c • T.toCLM := by
+  rw [RCLike.real_smul_eq_coe_smul (K := ℂ) c T,
+    RCLike.real_smul_eq_coe_smul (K := ℂ) c T.toCLM, toCLM_smul]
+
+theorem sandwich_smul_left (c : ℝ) (V R : H →L[ℂ] H) :
+    sandwich (c • V) R = c • sandwich V R := by
+  refine ContinuousLinearMap.ext fun x => toCLM_injective ?_
+  rw [toCLM_sandwich, smul_apply, toCLM_real_smul, toCLM_sandwich, smul_mul_assoc,
+    smul_mul_assoc]
+
+theorem sandwich_smul_right (c : ℝ) (V R : H →L[ℂ] H) :
+    sandwich V (c • R) = c • sandwich V R := by
+  refine ContinuousLinearMap.ext fun x => toCLM_injective ?_
+  rw [toCLM_sandwich, smul_apply, toCLM_real_smul, toCLM_sandwich, mul_smul_comm]
+
+/-- **`V ↦ (x ↦ V x)` is a ring homomorphism** into the bounded operators on `𝓢¹(H)`:
+`sandwich 1 1 = 1` and `sandwich (V V') 1 = sandwich V 1 ∘ sandwich V' 1`. -/
+noncomputable def sandwichLeftRingHom :
+    (H →L[ℂ] H) →+* (TraceClassOp H →L[ℂ] TraceClassOp H) where
+  toFun V := sandwich V 1
+  map_one' := sandwich_one
+  map_mul' V V' := by
+    change sandwich (V * V') 1 = sandwich V 1 ∘L sandwich V' 1
+    rw [sandwich_comp, one_mul]
+  map_zero' := sandwich_zero_left 1
+  map_add' V V' := sandwich_add_left V V' 1
+
+/-- **`R ↦ (x ↦ x R)` is an anti-homomorphism**, i.e. a ring homomorphism out of the opposite
+algebra: `sandwich 1 R ∘ sandwich 1 R' = sandwich 1 (R' R)`. -/
+noncomputable def sandwichRightRingHom :
+    (H →L[ℂ] H)ᵐᵒᵖ →+* (TraceClassOp H →L[ℂ] TraceClassOp H) where
+  toFun R := sandwich 1 R.unop
+  map_one' := sandwich_one
+  map_mul' R R' := by
+    change sandwich 1 (R'.unop * R.unop) = sandwich 1 R.unop ∘L sandwich 1 R'.unop
+    rw [sandwich_comp, one_mul]
+  map_zero' := sandwich_zero_right 1
+  map_add' R R' := sandwich_add_right 1 R.unop R'.unop
+
+theorem continuous_sandwichLeftRingHom :
+    Continuous (sandwichLeftRingHom : (H →L[ℂ] H) → TraceClassOp H →L[ℂ] TraceClassOp H) := by
+  refine LipschitzWith.continuous (K := 1) (LipschitzWith.of_dist_le_mul fun V V' => ?_)
+  have h : sandwich V (1 : H →L[ℂ] H) - sandwich V' 1 = sandwich (V - V') 1 :=
+    (sandwich_sub_left V V' 1).symm
+  rw [dist_eq_norm, dist_eq_norm]
+  change ‖sandwich V (1 : H →L[ℂ] H) - sandwich V' 1‖ ≤ (1 : ℝ≥0) * ‖V - V'‖
+  rw [h, NNReal.coe_one, one_mul]
+  refine (norm_sandwich_le _ _).trans ?_
+  have h1 : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+  nlinarith [norm_nonneg (V - V'), norm_nonneg (1 : H →L[ℂ] H)]
+
+theorem continuous_sandwichRightRingHom :
+    Continuous (sandwichRightRingHom : (H →L[ℂ] H)ᵐᵒᵖ → TraceClassOp H →L[ℂ] TraceClassOp H) := by
+  refine LipschitzWith.continuous (K := 1) (LipschitzWith.of_dist_le_mul fun R R' => ?_)
+  have h : sandwich (1 : H →L[ℂ] H) R.unop - sandwich 1 R'.unop
+      = sandwich 1 (R.unop - R'.unop) := (sandwich_sub_right 1 R.unop R'.unop).symm
+  rw [dist_eq_norm, dist_eq_norm]
+  change ‖sandwich (1 : H →L[ℂ] H) R.unop - sandwich 1 R'.unop‖ ≤ (1 : ℝ≥0) * ‖R - R'‖
+  rw [h, NNReal.coe_one, one_mul]
+  refine (norm_sandwich_le _ _).trans ?_
+  have h1 : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+  have h2 : ‖R.unop - R'.unop‖ = ‖R - R'‖ := rfl
+  rw [h2]
+  nlinarith [norm_nonneg (R - R')]
+
 end TraceClassOp

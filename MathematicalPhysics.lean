@@ -9,6 +9,7 @@ import MathematicalPhysics.OperatorSemigroup.Yosida
 import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
+import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.Hilbert
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs

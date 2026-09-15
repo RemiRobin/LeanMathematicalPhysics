@@ -3,7 +3,8 @@ Copyright (c) 2026 Rémi Robin. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
-import MathematicalPhysics.TraceClass.Banach
+import MathematicalPhysics.TraceClass.Sandwich
+import MathematicalPhysics.OperatorSemigroup.Instances
 
 /-!
 # Positivity- and trace-preserving maps on `𝓢¹(H)`
@@ -63,7 +64,7 @@ kept as a hypothesis-shaped predicate here, not derived.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
-open Filter Topology
+open Filter Topology NormedSpace
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 variable {ι : Type*}
@@ -340,3 +341,69 @@ theorem IsPositivityPreserving.isDensityOperator_apply
     IsDensityOperator (Φ T).toCLM := by
   rw [TraceClassOp.isDensityOperator_iff] at hT ⊢
   exact ⟨hpos T hT.1, (hpos.norm_apply_of_nonneg htr hT.1).trans hT.2⟩
+
+/-! ### Positivity of the exponential of a positivity-preserving map -/
+
+namespace IsPositivityPreserving
+
+variable {Φ : TraceClassOp H →L[ℂ] TraceClassOp H}
+
+/-- A nonnegative real multiple of a positivity-preserving map preserves positivity: the
+positive operators form a **cone**. -/
+theorem real_smul (hΦ : IsPositivityPreserving Φ) {r : ℝ} (hr : 0 ≤ r) :
+    IsPositivityPreserving (r • Φ) := by
+  intro T hT
+  have h : ((r • Φ) T).toCLM = r • (Φ T).toCLM := by
+    rw [smul_apply, TraceClassOp.toCLM_real_smul]
+  rw [h, RCLike.real_smul_eq_coe_smul (K := ℂ), ContinuousLinearMap.nonneg_iff_isPositive]
+  exact ((ContinuousLinearMap.nonneg_iff_isPositive _).mp (hΦ T hT)).smul_of_nonneg
+    (RCLike.ofReal_nonneg.mpr hr)
+
+/-- A nonnegative real scalar, acting through `ℂ`, preserves positivity. -/
+theorem smul_ofReal (hΦ : IsPositivityPreserving Φ) {r : ℝ} (hr : 0 ≤ r) :
+    IsPositivityPreserving (((r : ℂ)) • Φ) := by
+  intro T hT
+  rw [smul_apply, TraceClassOp.toCLM_smul, ContinuousLinearMap.nonneg_iff_isPositive]
+  exact ((ContinuousLinearMap.nonneg_iff_isPositive _).mp (hΦ T hT)).smul_of_nonneg
+    (RCLike.ofReal_nonneg.mpr hr)
+
+/-- Powers of a positivity-preserving map preserve positivity. -/
+theorem pow (hΦ : IsPositivityPreserving Φ) (n : ℕ) : IsPositivityPreserving (Φ ^ n) := by
+  induction n with
+  | zero => simpa using one
+  | succ n ih =>
+    rw [pow_succ]
+    exact ih.mul hΦ
+
+/-- **`exp (t Φ)` preserves positivity for `t ≥ 0`** when `Φ` does.
+
+Every partial sum `∑_{n < N} (t^n / n!) Φ^n` is a nonnegative combination of powers of `Φ`,
+hence positivity preserving (`real_smul`, `pow`, `sum`); the exponential series converges to
+`exp (t Φ)` in the operator norm, so a fortiori strongly, and
+`IsPositivityPreserving.of_tendsto` passes the property to the limit.
+
+This is the step that fails for the full GKSL generator: `𝓛` itself is not positivity
+preserving, and the partial sums of `exp (t 𝓛)` have terms of both signs. -/
+theorem exp_smul (hΦ : IsPositivityPreserving Φ) {t : ℝ} (ht : 0 ≤ t) :
+    IsPositivityPreserving (NormedSpace.exp (t • Φ)) := by
+  have hsum : HasSum (fun n : ℕ => ((n.factorial : ℂ))⁻¹ • (t • Φ) ^ n)
+      (NormedSpace.exp (t • Φ)) := NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) (t • Φ)
+  refine IsPositivityPreserving.of_tendsto (l := Filter.atTop)
+    (Φ := fun N : ℕ => ∑ n ∈ Finset.range N, ((n.factorial : ℂ))⁻¹ • (t • Φ) ^ n) ?_ ?_
+  · intro T
+    exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
+      hsum.tendsto_sum_nat
+  · filter_upwards with N
+    refine IsPositivityPreserving.sum _ fun n _ => ?_
+    have hterm : ((n.factorial : ℂ))⁻¹ • (t • Φ) ^ n
+        = (((n.factorial : ℂ))⁻¹ * (t : ℂ) ^ n) • Φ ^ n := by
+      rw [RCLike.real_smul_eq_coe_smul (K := ℂ) t Φ, smul_pow, smul_smul]
+      rfl
+    have hscal : ((n.factorial : ℂ))⁻¹ * (t : ℂ) ^ n
+        = (((((n.factorial : ℝ))⁻¹ * t ^ n : ℝ)) : ℂ) := by
+      push_cast
+      ring
+    rw [hterm, hscal]
+    exact (hΦ.pow n).smul_ofReal (by positivity)
+
+end IsPositivityPreserving
