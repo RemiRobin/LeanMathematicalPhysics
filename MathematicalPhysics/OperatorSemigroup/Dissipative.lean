@@ -229,6 +229,15 @@ def IsQuasiContraction (ω : ℝ) (T : C0Semigroup 𝕜 E) : Prop :=
 /-- A contraction semigroup is the `ω = 0` case. -/
 abbrev IsContraction (T : C0Semigroup 𝕜 E) : Prop := T.IsQuasiContraction 0
 
+/-- A quasi-contraction semigroup is bounded by `exp (|ω| t₀)` on `[0, t₀]`. -/
+theorem norm_le_of_isQuasiContraction {T : C0Semigroup 𝕜 E} {ω : ℝ}
+    (hT : T.IsQuasiContraction ω) {t t₀ : ℝ} (ht : 0 ≤ t) (htt : t ≤ t₀) :
+    ‖T t‖ ≤ Real.exp (|ω| * t₀) := by
+  refine (hT t ht).trans (Real.exp_le_exp.mpr ?_)
+  have e1 : ω * t ≤ |ω| * t := mul_le_mul_of_nonneg_right (le_abs_self ω) ht
+  have e2 : |ω| * t ≤ |ω| * t₀ := mul_le_mul_of_nonneg_left htt (abs_nonneg ω)
+  linarith
+
 end C0Semigroup
 
 /-! ## Where the generation theorems live -/

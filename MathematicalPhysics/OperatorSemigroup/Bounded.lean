@@ -174,4 +174,34 @@ theorem continuousOn_apply (x : E) : ContinuousOn (fun t : ℝ => T t x) (Ici 0)
         rw [div_lt_iff₀ (by linarith)]
         nlinarith
 
+/-- Joint continuity of `s ↦ T (a s) (g s)` on a set where the time stays in a compact
+interval of nonnegative times.  Only the *separate* continuity statements
+`C0Semigroup.continuousOn_apply` and `hg` go in; the uniform bound on `‖T r‖` for
+`r ∈ [0, b]` (`C0Semigroup.exists_bound_Icc`) glues them. -/
+theorem continuousOn_apply_comp (T : C0Semigroup 𝕜 E) {K : Set ℝ} {a : ℝ → ℝ} {g : ℝ → E}
+    {b : ℝ} (ha : ContinuousOn a K) (hab : ∀ s ∈ K, a s ∈ Icc (0 : ℝ) b)
+    (hg : ContinuousOn g K) : ContinuousOn (fun s : ℝ => T (a s) (g s)) K := by
+  obtain ⟨C, hC0, hC⟩ := T.exists_bound_Icc b
+  intro s₀ hs₀
+  have h1 : ContinuousWithinAt (fun s : ℝ => T (a s) (g s₀)) K s₀ :=
+    ((T.continuousOn_apply (g s₀)).comp ha fun s hs => (hab s hs).1) s₀ hs₀
+  have hlim : Tendsto (fun s : ℝ => T (a s) (g s)) (𝓝[K] s₀) (𝓝 (T (a s₀) (g s₀))) := by
+    rw [tendsto_iff_norm_sub_tendsto_zero]
+    refine squeeze_zero' (g := fun s : ℝ => C * ‖g s - g s₀‖
+      + ‖T (a s) (g s₀) - T (a s₀) (g s₀)‖) (Eventually.of_forall fun s => norm_nonneg _) ?_ ?_
+    · filter_upwards [self_mem_nhdsWithin] with s hs
+      have e1 : T (a s) (g s - g s₀) = T (a s) (g s) - T (a s) (g s₀) := by simp
+      have e : T (a s) (g s) - T (a s₀) (g s₀)
+          = T (a s) (g s - g s₀) + (T (a s) (g s₀) - T (a s₀) (g s₀)) := by rw [e1]; abel
+      rw [e]
+      refine (norm_add_le _ _).trans (add_le_add ?_ le_rfl)
+      exact ((T (a s)).le_opNorm _).trans
+        (mul_le_mul_of_nonneg_right (hC (a s) (hab s hs)) (norm_nonneg _))
+    · have g1 : Tendsto (fun s : ℝ => ‖g s - g s₀‖) (𝓝[K] s₀) (𝓝 0) :=
+        tendsto_iff_norm_sub_tendsto_zero.mp (hg s₀ hs₀)
+      have g2 : Tendsto (fun s : ℝ => ‖T (a s) (g s₀) - T (a s₀) (g s₀)‖) (𝓝[K] s₀) (𝓝 0) :=
+        tendsto_iff_norm_sub_tendsto_zero.mp h1
+      simpa using (g1.const_mul C).add g2
+  exact hlim
+
 end C0Semigroup

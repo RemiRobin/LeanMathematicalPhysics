@@ -53,38 +53,8 @@ namespace C0Semigroup
 variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
   [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E]
 
-/-! ### Two auxiliary continuity and convergence lemmas -/
+/-! ### An auxiliary convergence lemma -/
 
-omit [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] in
-/-- Joint continuity of `s ↦ T (a s) (g s)` on a set where the time stays in a compact
-interval of nonnegative times.  Only the *separate* continuity statements
-`C0Semigroup.continuousOn_apply` and `hg` go in; the uniform bound on `‖T r‖` for
-`r ∈ [0, b]` (`C0Semigroup.exists_bound_Icc`) glues them. -/
-theorem continuousOn_apply_comp (T : C0Semigroup 𝕜 E) {K : Set ℝ} {a : ℝ → ℝ} {g : ℝ → E}
-    {b : ℝ} (ha : ContinuousOn a K) (hab : ∀ s ∈ K, a s ∈ Icc (0 : ℝ) b)
-    (hg : ContinuousOn g K) : ContinuousOn (fun s : ℝ => T (a s) (g s)) K := by
-  obtain ⟨C, hC0, hC⟩ := T.exists_bound_Icc b
-  intro s₀ hs₀
-  have h1 : ContinuousWithinAt (fun s : ℝ => T (a s) (g s₀)) K s₀ :=
-    ((T.continuousOn_apply (g s₀)).comp ha fun s hs => (hab s hs).1) s₀ hs₀
-  have hlim : Tendsto (fun s : ℝ => T (a s) (g s)) (𝓝[K] s₀) (𝓝 (T (a s₀) (g s₀))) := by
-    rw [tendsto_iff_norm_sub_tendsto_zero]
-    refine squeeze_zero' (g := fun s : ℝ => C * ‖g s - g s₀‖
-      + ‖T (a s) (g s₀) - T (a s₀) (g s₀)‖) (Eventually.of_forall fun s => norm_nonneg _) ?_ ?_
-    · filter_upwards [self_mem_nhdsWithin] with s hs
-      have e1 : T (a s) (g s - g s₀) = T (a s) (g s) - T (a s) (g s₀) := by simp
-      have e : T (a s) (g s) - T (a s₀) (g s₀)
-          = T (a s) (g s - g s₀) + (T (a s) (g s₀) - T (a s₀) (g s₀)) := by rw [e1]; abel
-      rw [e]
-      refine (norm_add_le _ _).trans (add_le_add ?_ le_rfl)
-      exact ((T (a s)).le_opNorm _).trans
-        (mul_le_mul_of_nonneg_right (hC (a s) (hab s hs)) (norm_nonneg _))
-    · have g1 : Tendsto (fun s : ℝ => ‖g s - g s₀‖) (𝓝[K] s₀) (𝓝 0) :=
-        tendsto_iff_norm_sub_tendsto_zero.mp (hg s₀ hs₀)
-      have g2 : Tendsto (fun s : ℝ => ‖T (a s) (g s₀) - T (a s₀) (g s₀)‖) (𝓝[K] s₀) (𝓝 0) :=
-        tendsto_iff_norm_sub_tendsto_zero.mp h1
-      simpa using (g1.const_mul C).add g2
-  exact hlim
 
 end C0Semigroup
 
@@ -138,20 +108,6 @@ variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [Normed
 
 /-! ### The resolvent, packaged as a Laplace transform -/
 
-/-- **The semigroup commutes with its resolvent**: `T t R(lam) = R(lam) T t`.
-
-Immediate from the Laplace-transform description of `R(lam)`: pushing `T t` inside the
-integral turns `T t T s` into `T s T t`. -/
-theorem apply_laplace {T : C0Semigroup 𝕜 E} {M w lam : ℝ} (hT : T.HasExpBound M w)
-    (hlam : w < lam) {t : ℝ} (ht : 0 ≤ t) (y : E) :
-    T t (laplace hT hlam y) = laplace hT hlam (T t y) := by
-  rw [laplace_apply, laplace_apply]
-  simp only [laplaceFun]
-  rw [← ContinuousLinearMap.integral_comp_comm (T t) (hT.integrableOn hlam y le_rfl)]
-  refine setIntegral_congr_fun measurableSet_Ioi fun s hs => ?_
-  have hs0 : (0 : ℝ) ≤ s := le_of_lt hs
-  rw [ContinuousLinearMap.map_smul_of_tower, ← T.apply_add ht hs0, ← T.apply_add hs0 ht,
-    add_comm t s]
 
 section Resolvent
 
@@ -415,15 +371,6 @@ theorem norm_qcResolvent_apply_sub_apply_le {y z : E} (hy : S.HasGeneratorAt y z
 
 end KeyIdentity
 
-omit [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
-/-- A quasi-contraction semigroup is bounded by `exp (|ω| t₀)` on `[0, t₀]`. -/
-theorem norm_le_of_isQuasiContraction {T : C0Semigroup 𝕜 E} {ω : ℝ}
-    (hT : T.IsQuasiContraction ω) {t t₀ : ℝ} (ht : 0 ≤ t) (htt : t ≤ t₀) :
-    ‖T t‖ ≤ Real.exp (|ω| * t₀) := by
-  refine (hT t ht).trans (Real.exp_le_exp.mpr ?_)
-  have e1 : ω * t ≤ |ω| * t := mul_le_mul_of_nonneg_right (le_abs_self ω) ht
-  have e2 : |ω| * t ≤ |ω| * t₀ := mul_le_mul_of_nonneg_left htt (abs_nonneg ω)
-  linarith
 
 section TrotterKato
 

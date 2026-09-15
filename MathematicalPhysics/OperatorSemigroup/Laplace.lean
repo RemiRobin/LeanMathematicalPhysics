@@ -563,6 +563,21 @@ theorem ext_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.gene
 theorem generator_injective : Function.Injective (generator : C0Semigroup 𝕜 E → E →ₗ.[𝕜] E) :=
   fun _ _ h => ext_of_generator_eq h
 
+/-- **The semigroup commutes with its resolvent**: `T t R(lam) = R(lam) T t`.
+
+Immediate from the Laplace-transform description of `R(lam)`: pushing `T t` inside the
+integral turns `T t T s` into `T s T t`. -/
+theorem apply_laplace {T : C0Semigroup 𝕜 E} {M w lam : ℝ} (hT : T.HasExpBound M w)
+    (hlam : w < lam) {t : ℝ} (ht : 0 ≤ t) (y : E) :
+    T t (laplace hT hlam y) = laplace hT hlam (T t y) := by
+  rw [laplace_apply, laplace_apply]
+  simp only [laplaceFun]
+  rw [← ContinuousLinearMap.integral_comp_comm (T t) (hT.integrableOn hlam y le_rfl)]
+  refine setIntegral_congr_fun measurableSet_Ioi fun s hs => ?_
+  have hs0 : (0 : ℝ) ≤ s := le_of_lt hs
+  rw [ContinuousLinearMap.map_smul_of_tower, ← T.apply_add ht hs0, ← T.apply_add hs0 ht,
+    add_comm t s]
+
 end C0Semigroup
 
 /-! ### Quasi-dissipativity passes to the closure -/
