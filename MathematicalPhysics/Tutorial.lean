@@ -38,7 +38,7 @@ section Warmup
 
 /-- Named results get a docstring like this one.  `(x y : ℝ)` are the inputs. -/
 theorem add_sq_real (x y : ℝ) : (x + y) ^ 2 = x ^ 2 + 2 * x * y + y ^ 2 := by
-  ring   -- `ring` proves identities in any commutative ring.  Try deleting it.
+  -- `ring` is a chain of equalities, each justified on the right.
 
 end Warmup
 
