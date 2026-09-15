@@ -78,7 +78,12 @@ omit [CompleteSpace H] in
 Both halves of `0 ≤ S ↔ S.IsSymmetric ∧ ∀ x, 0 ≤ re ⟪S x, x⟫` are conditions on the
 *matrix elements* `⟪f n x, y⟫`, which converge as soon as `f n x → L x` for every `x`.
 Symmetry is then an equality of two limits of one and the same sequence, and nonnegativity of
-`re ⟪· x, x⟫` passes to the limit because `Set.Ici 0` is closed in `ℝ`. -/
+`re ⟪· x, x⟫` passes to the limit because `Set.Ici 0` is closed in `ℝ`.
+
+Mathlib has the weaker *norm*-closedness of the cone, as `CStarAlgebra.isClosed_nonneg` in
+`Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order`; that file is not in this
+project's import closure, and the strong version proved here is what a limit of semigroups
+in the strong operator topology will need. -/
 theorem nonneg_of_tendsto {l : Filter ι} [l.NeBot] {f : ι → H →L[ℂ] H} {L : H →L[ℂ] H}
     (h : Tendsto f l (𝓝 L)) (hf : ∀ᶠ n in l, 0 ≤ f n) : 0 ≤ L := by
   have happ : ∀ x : H, Tendsto (fun n => f n x) l (𝓝 (L x)) :=
