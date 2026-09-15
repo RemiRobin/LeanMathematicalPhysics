@@ -5,6 +5,7 @@ Authors: Rémi Robin
 -/
 import MathematicalPhysics.QuantumSemigroup.Implemented
 import MathematicalPhysics.OperatorSemigroup.Core
+import MathematicalPhysics.OperatorSemigroup.Laplace
 
 /-!
 # A core for the generator of the implemented semigroup
@@ -37,6 +38,14 @@ where it is quoted from Davies.  There is nothing bosonic about it.
   `|u⟩⟨v| ↦ |A u⟩⟨v| + |u⟩⟨A v|`.
 * `C0Semigroup.exists_seq_tendsto_generator_implemented` — the sequential form.
 
+The paper's own form of the core uses the resolvent `R = R(lam, A)` (here the Laplace transform
+`C0Semigroup.laplace`) instead of `D(A)`:
+
+* `C0Semigroup.sandwichLaplaceRange` — the subspace `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }`.
+* `C0Semigroup.hasGeneratorAt_implemented_sandwichLaplace` — on `D₁` the generator is the
+  **bounded** expression `R x R⋆ ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`.
+* `C0Semigroup.hasCore_sandwichLaplaceRange` — **`D₁` is a core** as well.
+
 ## Implementation notes
 
 Density of `D₀` is the only step with content.  The matrix units of a *Hilbert basis* span a
@@ -48,6 +57,13 @@ one goes through the closure of `D₀`, which contains every `|x⟩⟨y|` becaus
 The three hypotheses of `C0Semigroup.hasCore_of_invariant` are then in place, and the
 invariance is the one-line computation `Φ t |u⟩⟨v| = |P t u⟩⟨P t v|` together with
 `C0Semigroup.apply_mem_genDomain`.
+
+For `D₁` the same three hypotheses are checked differently.  That `D₁` sits in the domain, with
+the bounded formula above, is proved on matrix units and then extended to all of `𝓢¹(H)` by
+`C0Semigroup.hasGeneratorAt_of_forall_mkRankOne`: the set where a pair of bounded operators
+satisfies the generator relation is a closed subspace, being the preimage of the (closed) graph
+of the generator.  Density comes from `D(A)` being the range of `R`, and invariance from
+`C0Semigroup.apply_laplace`, which says the semigroup commutes with its resolvent.
 -/
 
 open Filter Topology
@@ -165,5 +181,245 @@ theorem exists_seq_tendsto_generator_implemented (b : HilbertBasis ℕ ℂ H)
         Tendsto v atTop (𝓝 ((P.implemented b).generator x)) :=
   exists_seq_tendsto_generator (genRankOneSpan_le_genDomain b) (dense_genRankOneSpan b)
     (fun _t ht _y hy => implemented_apply_mem_genRankOneSpan b ht hy) x
+
+end C0Semigroup
+
+/-! ### Sandwiching a matrix unit -/
+
+namespace TraceClassOp
+
+/-- **`V |u⟩⟨v| W = |V u⟩⟨W⋆ v|`.**  The right factor acts on the bra slot through its adjoint.
+
+FLAG: this belongs next to `TraceClassOp.sandwich`, in `MathematicalPhysics.TraceClass.Sandwich`;
+it is stated here only because that file may not be touched by this change. -/
+theorem sandwich_mkRankOne (V W : H →L[ℂ] H) (v u : H) :
+    TraceClassOp.sandwich V W (TraceClassOp.mkRankOne v u)
+      = TraceClassOp.mkRankOne (star W v) (V u) := by
+  refine TraceClassOp.toCLM_injective ?_
+  rw [TraceClassOp.toCLM_sandwich, TraceClassOp.toCLM_mkRankOne, TraceClassOp.toCLM_mkRankOne]
+  ext z
+  simp only [mul_apply_eq_comp, rankOne_apply, map_smul, ContinuousLinearMap.star_eq_adjoint]
+  rw [ContinuousLinearMap.adjoint_inner_left]
+
+end TraceClassOp
+
+namespace C0Semigroup
+
+/-! ### A closed linear condition is decided on the matrix units -/
+
+/-- **A pair of bounded operators that satisfies the generator relation on every matrix unit
+satisfies it everywhere.**
+
+The set where `Φ.HasGeneratorAt (S x) (B x)` holds is a submodule (both maps are linear, and the
+relation is linear in the pair), and it is closed, because it is the preimage of the graph of the
+generator — a closed set (`C0Semigroup.isClosed_generator`) — under the continuous map
+`x ↦ (S x, B x)`.  The matrix units span a dense subspace, so it is everything. -/
+theorem hasGeneratorAt_of_forall_mkRankOne (b : HilbertBasis ℕ ℂ H)
+    {Φ : C0Semigroup ℂ (TraceClassOp H)} (S B : TraceClassOp H →L[ℂ] TraceClassOp H)
+    (h : ∀ v u : H, Φ.HasGeneratorAt (S (TraceClassOp.mkRankOne v u))
+      (B (TraceClassOp.mkRankOne v u))) (x : TraceClassOp H) :
+    Φ.HasGeneratorAt (S x) (B x) := by
+  let good : Submodule ℂ (TraceClassOp H) :=
+    { carrier := {z | Φ.HasGeneratorAt (S z) (B z)}
+      zero_mem' := by
+        have e : S 0 = 0 := by simp
+        have e' : B 0 = 0 := by simp
+        change Φ.HasGeneratorAt (S 0) (B 0)
+        rw [e, e']
+        exact Φ.hasGeneratorAt_zero
+      add_mem' := fun {a c} ha hc => by
+        have e : S (a + c) = S a + S c := by simp
+        have e' : B (a + c) = B a + B c := by simp
+        change Φ.HasGeneratorAt (S (a + c)) (B (a + c))
+        rw [e, e']
+        exact HasGeneratorAt.add ha hc
+      smul_mem' := fun r a ha => by
+        have e : S (r • a) = r • S a := by simp
+        have e' : B (r • a) = r • B a := by simp
+        change Φ.HasGeneratorAt (S (r • a)) (B (r • a))
+        rw [e, e']
+        exact HasGeneratorAt.const_smul ha r }
+  have hclosed : IsClosed ((good : Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) := by
+    have he : ((good : Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H))
+        = (fun z => (S z, B z)) ⁻¹'
+          (Φ.generator.graph : Set (TraceClassOp H × TraceClassOp H)) := by
+      ext z
+      exact Φ.hasGeneratorAt_iff_mem_graph
+    rw [he]
+    exact IsClosed.preimage (S.continuous.prodMk B.continuous) Φ.isClosed_generator
+  have hdense : Dense ((good : Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) := by
+    refine dense_of_forall_rankOne_mem b fun m n y hy => ?_
+    have hye : y = TraceClassOp.mkRankOne (b n) (b m) :=
+      TraceClassOp.toCLM_injective (by rw [hy, TraceClassOp.toCLM_mkRankOne])
+    rw [hye]
+    exact h _ _
+  have huniv : ((good : Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) = Set.univ := by
+    rw [← hclosed.closure_eq, hdense.closure_eq]
+  exact Set.eq_univ_iff_forall.mp huniv x
+
+/-! ### The paper's form of the core: the range of `x ↦ R x R⋆` -/
+
+variable (P : C0Semigroup ℂ H)
+variable {Mb wb lam : ℝ}
+
+/-- The bounded operator `A R(lam) = lam R(lam) - 1`: the generator applied to the resolvent.
+It is bounded even though `A` is not, because `R(lam)` maps into `D(A)`. -/
+noncomputable def laplaceGen (hT : P.HasExpBound Mb wb) (hlam : wb < lam) : H →L[ℂ] H :=
+  (lam : ℂ) • laplace hT hlam - 1
+
+variable {P}
+
+lemma laplaceGen_apply (hT : P.HasExpBound Mb wb) (hlam : wb < lam) (y : H) :
+    P.laplaceGen hT hlam y = lam • laplace hT hlam y - y := by
+  have e : P.laplaceGen hT hlam y = (lam : ℂ) • laplace hT hlam y - y := rfl
+  rw [e, RCLike.real_smul_eq_coe_smul (K := ℂ) lam (laplace hT hlam y)]
+  rfl
+
+/-- **`A R(lam) y = (lam R(lam) - 1) y`**, in the form of the generator relation. -/
+theorem hasGeneratorAt_laplaceGen (hT : P.HasExpBound Mb wb) (hlam : wb < lam) (y : H) :
+    P.HasGeneratorAt (laplace hT hlam y) (P.laplaceGen hT hlam y) := by
+  rw [laplaceGen_apply, laplace_apply]
+  exact hT.hasGeneratorAt_laplaceFun hlam y
+
+variable (P)
+
+/-- The bounded operator `x ↦ R(lam) x R(lam)⋆` on `𝓢¹(H)`; its range is the subspace `D₁` of
+step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé. -/
+noncomputable def sandwichLaplace (hT : P.HasExpBound Mb wb) (hlam : wb < lam) :
+    TraceClassOp H →L[ℂ] TraceClassOp H :=
+  TraceClassOp.sandwich (laplace hT hlam) (star (laplace hT hlam))
+
+/-- The **bounded** expression for the generator of the implemented semigroup on `D₁`:
+`x ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`, i.e. `(A R) x R⋆ + R x (A R)⋆`. -/
+noncomputable def sandwichLaplaceGen (hT : P.HasExpBound Mb wb) (hlam : wb < lam) :
+    TraceClassOp H →L[ℂ] TraceClassOp H :=
+  TraceClassOp.sandwich (P.laplaceGen hT hlam) (star (laplace hT hlam))
+    + TraceClassOp.sandwich (laplace hT hlam) (star (P.laplaceGen hT hlam))
+
+/-- The subspace `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }`. -/
+noncomputable def sandwichLaplaceRange (hT : P.HasExpBound Mb wb) (hlam : wb < lam) :
+    Submodule ℂ (TraceClassOp H) :=
+  LinearMap.range (P.sandwichLaplace hT hlam).toLinearMap
+
+variable {P}
+
+lemma mem_sandwichLaplaceRange (hT : P.HasExpBound Mb wb) (hlam : wb < lam)
+    (x : TraceClassOp H) :
+    P.sandwichLaplace hT hlam x ∈ P.sandwichLaplaceRange hT hlam := ⟨x, rfl⟩
+
+/-- **The generator of the implemented semigroup on `D₁` is the bounded expression
+`x ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`.**
+
+On a matrix unit this is the product rule `hasGeneratorAt_implemented` applied to
+`R u, R v ∈ D(A)`; the general case follows because both sides are bounded operators of `x` and
+the relation is closed (`hasGeneratorAt_of_forall_mkRankOne`). -/
+theorem hasGeneratorAt_implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H)
+    (hT : P.HasExpBound Mb wb) (hlam : wb < lam) (x : TraceClassOp H) :
+    (P.implemented b).HasGeneratorAt (P.sandwichLaplace hT hlam x)
+      (P.sandwichLaplaceGen hT hlam x) := by
+  refine hasGeneratorAt_of_forall_mkRankOne b _ _ (fun v u => ?_) x
+  have hS : P.sandwichLaplace hT hlam (TraceClassOp.mkRankOne v u)
+      = TraceClassOp.mkRankOne (laplace hT hlam v) (laplace hT hlam u) := by
+    rw [sandwichLaplace, TraceClassOp.sandwich_mkRankOne, star_star]
+  have hB : P.sandwichLaplaceGen hT hlam (TraceClassOp.mkRankOne v u)
+      = TraceClassOp.mkRankOne (laplace hT hlam v) (P.laplaceGen hT hlam u)
+        + TraceClassOp.mkRankOne (P.laplaceGen hT hlam v) (laplace hT hlam u) := by
+    rw [sandwichLaplaceGen]
+    have e : (TraceClassOp.sandwich (P.laplaceGen hT hlam) (star (laplace hT hlam))
+        + TraceClassOp.sandwich (laplace hT hlam) (star (P.laplaceGen hT hlam)))
+          (TraceClassOp.mkRankOne v u)
+        = TraceClassOp.sandwich (P.laplaceGen hT hlam) (star (laplace hT hlam))
+            (TraceClassOp.mkRankOne v u)
+          + TraceClassOp.sandwich (laplace hT hlam) (star (P.laplaceGen hT hlam))
+            (TraceClassOp.mkRankOne v u) := by simp
+    rw [e, TraceClassOp.sandwich_mkRankOne, TraceClassOp.sandwich_mkRankOne, star_star, star_star]
+  rw [hS, hB]
+  exact P.hasGeneratorAt_implemented b (hasGeneratorAt_laplaceGen hT hlam u)
+    (hasGeneratorAt_laplaceGen hT hlam v)
+
+/-- `D₁` lies in the domain of the generator of the implemented semigroup. -/
+theorem sandwichLaplaceRange_le_genDomain (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+    (hlam : wb < lam) : P.sandwichLaplaceRange hT hlam ≤ (P.implemented b).genDomain := by
+  rintro z ⟨x, rfl⟩
+  exact ⟨_, hasGeneratorAt_implemented_sandwichLaplace b hT hlam x⟩
+
+/-- Every point of `D(A)` is in the range of the resolvent: `R (lam x - A x) = x`. -/
+theorem exists_laplace_eq (hT : P.HasExpBound Mb wb) (hlam : wb < lam) {x : H}
+    (hx : x ∈ P.genDomain) : ∃ y : H, laplace hT hlam y = x :=
+  ⟨lam • x - P.generator ⟨x, hx⟩, laplace_generator hT hlam ⟨x, hx⟩⟩
+
+/-- **`D₁` is dense in `𝓢¹(H)`.**  It contains every `|x⟩⟨y|` with `x, y ∈ D(A)`, because
+`D(A)` is the range of the resolvent, and those are dense. -/
+theorem dense_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+    (hlam : wb < lam) :
+    Dense ((P.sandwichLaplaceRange hT hlam : Submodule ℂ (TraceClassOp H)) :
+      Set (TraceClassOp H)) := by
+  have hgen : ∀ y x : H, y ∈ P.genDomain → x ∈ P.genDomain →
+      TraceClassOp.mkRankOne y x ∈ P.sandwichLaplaceRange hT hlam := by
+    intro y x hy hx
+    obtain ⟨y', rfl⟩ := exists_laplace_eq hT hlam hy
+    obtain ⟨x', rfl⟩ := exists_laplace_eq hT hlam hx
+    refine ⟨TraceClassOp.mkRankOne y' x', ?_⟩
+    change P.sandwichLaplace hT hlam (TraceClassOp.mkRankOne y' x') = _
+    rw [sandwichLaplace, TraceClassOp.sandwich_mkRankOne, star_star]
+  have hall : ∀ y x : H,
+      TraceClassOp.mkRankOne y x ∈ (P.sandwichLaplaceRange hT hlam).topologicalClosure := by
+    intro y x
+    obtain ⟨f, hf, hfy⟩ := mem_closure_iff_seq_limit.mp (P.dense_genDomain y)
+    obtain ⟨g, hg, hgx⟩ := mem_closure_iff_seq_limit.mp (P.dense_genDomain x)
+    exact mem_closure_of_tendsto (TraceClassOp.tendsto_mkRankOne hfy hgx)
+      (Eventually.of_forall fun k => hgen _ _ (hf k) (hg k))
+  have hdense : Dense (((P.sandwichLaplaceRange hT hlam).topologicalClosure :
+      Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) := by
+    refine dense_of_forall_rankOne_mem b fun m n y hy => ?_
+    have hye : y = TraceClassOp.mkRankOne (b n) (b m) :=
+      TraceClassOp.toCLM_injective (by rw [hy, TraceClassOp.toCLM_mkRankOne])
+    rw [hye]
+    exact hall _ _
+  rw [Submodule.topologicalClosure_coe] at hdense
+  exact dense_closure.mp hdense
+
+/-- **The implemented semigroup commutes with `x ↦ R x R⋆`**, because the semigroup commutes
+with its resolvent (`C0Semigroup.apply_laplace`) and hence so do the adjoints. -/
+theorem implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+    (hlam : wb < lam) {t : ℝ} (ht : 0 ≤ t) (x : TraceClassOp H) :
+    P.implemented b t (P.sandwichLaplace hT hlam x)
+      = P.sandwichLaplace hT hlam (P.implemented b t x) := by
+  have hcomm : P t * laplace hT hlam = laplace hT hlam * P t := by
+    ext y
+    simpa [mul_apply_eq_comp] using apply_laplace hT hlam ht y
+  have hcomm' : star (laplace hT hlam) * star (P t) = star (P t) * star (laplace hT hlam) := by
+    rw [← star_mul, ← star_mul, hcomm]
+  refine TraceClassOp.toCLM_injective ?_
+  rw [implemented_apply, toCLM_implementedFamily, sandwichLaplace, TraceClassOp.toCLM_sandwich,
+    TraceClassOp.toCLM_sandwich, toCLM_implementedFamily]
+  have e : P t * (laplace hT hlam * x.toCLM * star (laplace hT hlam)) * star (P t)
+      = P t * laplace hT hlam * x.toCLM * (star (laplace hT hlam) * star (P t)) := by
+    noncomm_ring
+  rw [e, hcomm, hcomm']
+  noncomm_ring
+
+/-- **`D₁` is invariant under the implemented semigroup.** -/
+theorem implemented_apply_mem_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H)
+    (hT : P.HasExpBound Mb wb) (hlam : wb < lam) {t : ℝ} (ht : 0 ≤ t) {z : TraceClassOp H}
+    (hz : z ∈ P.sandwichLaplaceRange hT hlam) :
+    P.implemented b t z ∈ P.sandwichLaplaceRange hT hlam := by
+  obtain ⟨x, rfl⟩ := hz
+  refine ⟨P.implemented b t x, ?_⟩
+  change P.sandwichLaplace hT hlam (P.implemented b t x) = P.implemented b t _
+  exact (implemented_sandwichLaplace b hT hlam ht x).symm
+
+/-- **The paper's core.**  `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }` is a core for the generator of the
+implemented semigroup, and on it the generator is the *bounded* expression
+`R x R⋆ ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`
+(`C0Semigroup.hasGeneratorAt_implemented_sandwichLaplace`).
+
+This is the statement of step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé. -/
+theorem hasCore_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+    (hlam : wb < lam) :
+    (P.implemented b).generator.HasCore (P.sandwichLaplaceRange hT hlam) :=
+  hasCore_of_invariant (sandwichLaplaceRange_le_genDomain b hT hlam)
+    (dense_sandwichLaplaceRange b hT hlam)
+    fun _t ht _z hz => implemented_apply_mem_sandwichLaplaceRange b hT hlam ht hz
 
 end C0Semigroup
