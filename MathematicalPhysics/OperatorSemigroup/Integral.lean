@@ -32,6 +32,9 @@ which keeps the measure-theoretic side conditions to a minimum.
 * `C0Semigroup.tendsto_average_apply` — `h⁻¹ ∫_{t₀}^{t₀+h} T s x ds → T t₀ x`.
 * `C0Semigroup.hasGeneratorAt_integral` — `A ∫₀ᵗ T s x ds = T t x - x`.
 * `C0Semigroup.dense_genDomain` — **the generator is densely defined.**
+* `C0Semigroup.hasDerivAt_apply` — **the orbit solves `u' = A u`**: for `x ∈ D(A)` and `t > 0`,
+  `t ↦ T t x` is (two-sidedly) differentiable with derivative `T t (A x)`.  At `t = 0` only the
+  right derivative exists, `C0Semigroup.hasDerivWithinAt_apply`.
 -/
 
 open Filter Topology Set MeasureTheory
@@ -205,6 +208,114 @@ theorem apply_mem_genDomain {x : E} (hx : x ∈ T.genDomain) {s : ℝ} (hs : 0 �
     T s x ∈ T.genDomain := by
   obtain ⟨y, hy⟩ := hx
   exact ⟨T s y, HasGeneratorAt.apply T hy hs⟩
+
+/-- **The orbit is left-differentiable at every positive time.**
+
+The companion of `hasDerivWithinAt_apply`, which gives the right derivative on `Ici t`.  Together
+they give the two-sided `hasDerivAt_apply` below, which is the form stated in the textbooks
+(Engel-Nagel Lemma II.1.3(ii), Pazy Thm. 1.2.4(c)).
+
+`t > 0` is genuinely needed: at `t = 0` the orbit is defined only for non-negative times, so there
+is nothing to the left of it.
+
+The proof reparametrises by `h = t - u` and uses the semigroup law to write the left difference
+quotient as `T (t - h) (h⁻¹ (T h x - x))`.  The inner factor tends to `y`, but `T (t - h)` tends to
+`T t` only *strongly*, so the two cannot simply be composed; instead the error splits as
+
+`‖T (t-h) uₕ - T t y‖ ≤ ‖T (t-h)‖ ‖uₕ - y‖ + ‖T (t-h) y - T t y‖`,
+
+where the first factor is bounded uniformly on `[0, t]` by `exists_bound_Icc` and the second
+vanishes by strong continuity. -/
+theorem hasDerivWithinAt_apply_Iic {x y : E} (hx : T.HasGeneratorAt x y) {t : ℝ} (ht : 0 < t) :
+    HasDerivWithinAt (fun u : ℝ => T u x) (T t y) (Iic t) t := by
+  obtain ⟨C, hC0, hC⟩ := T.exists_bound_Icc t
+  have hev : ∀ᶠ h : ℝ in 𝓝[>] (0 : ℝ), h ≤ t :=
+    eventually_nhdsWithin_of_eventually_nhds (eventually_le_nhds ht)
+  have hA : Tendsto (fun h : ℝ => C * ‖h⁻¹ • (T h x - x) - y‖) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    have h1 : Tendsto (fun h : ℝ => ‖h⁻¹ • (T h x - x) - y‖) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+      simpa using (hx.sub_const y).norm
+    simpa using h1.const_mul C
+  have hmap : Tendsto (fun h : ℝ => t - h) (𝓝[>] (0 : ℝ)) (nhdsWithin t (Ici (0 : ℝ))) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+    · have : Tendsto (fun h : ℝ => t - h) (𝓝 (0 : ℝ)) (𝓝 (t - 0)) :=
+        (continuous_const.sub continuous_id).tendsto (0 : ℝ)
+      simpa using this.mono_left nhdsWithin_le_nhds
+    · filter_upwards [hev] with h hh
+      exact Set.mem_Ici.mpr (by linarith)
+  have hB : Tendsto (fun h : ℝ => ‖T (t - h) y - T t y‖) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    have hcont := T.continuousOn_apply y t (Set.mem_Ici.mpr ht.le)
+    have hcomp : Tendsto (fun h : ℝ => T (t - h) y) (𝓝[>] (0 : ℝ)) (𝓝 (T t y)) := by
+      exact hcont.tendsto.comp hmap
+    simpa using (hcomp.sub_const (T t y)).norm
+  -- assemble: the slope from the left is `T (t-h) (h⁻¹ • (T h x - x))`
+  have hg : Tendsto (fun h : ℝ => T (t - h) (h⁻¹ • (T h x - x))) (𝓝[>] (0 : ℝ)) (𝓝 (T t y)) := by
+    have h0 : Tendsto (fun h : ℝ => T (t - h) (h⁻¹ • (T h x - x)) - T t y)
+        (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+      refine squeeze_zero_norm' ?_ (by simpa using hA.add hB)
+      filter_upwards [self_mem_nhdsWithin, hev] with h hh0 hht
+      have hh0' : (0 : ℝ) < h := hh0
+      have hmem : t - h ∈ Icc (0 : ℝ) t := ⟨by linarith, by linarith⟩
+      have hstep : ‖T (t - h) (h⁻¹ • (T h x - x)) - T (t - h) y‖
+          ≤ C * ‖h⁻¹ • (T h x - x) - y‖ := by
+        have e : T (t - h) (h⁻¹ • (T h x - x)) - T (t - h) y
+            = T (t - h) (h⁻¹ • (T h x - x) - y) := by simp
+        rw [e]
+        exact ((T (t - h)).le_opNorm _).trans
+          (mul_le_mul_of_nonneg_right (hC _ hmem) (norm_nonneg _))
+      have htri : ‖T (t - h) (h⁻¹ • (T h x - x)) - T t y‖
+          ≤ ‖T (t - h) (h⁻¹ • (T h x - x)) - T (t - h) y‖ + ‖T (t - h) y - T t y‖ :=
+        norm_sub_le_norm_sub_add_norm_sub _ _ _
+      linarith
+    simpa using h0.add_const (T t y)
+  -- transport back to the slope at `t` from the left
+  rw [hasDerivWithinAt_iff_tendsto_slope, Set.Iic_sdiff_right]
+  have hmap2 : Tendsto (fun u : ℝ => t - u) (𝓝[<] t) (𝓝[>] (0 : ℝ)) := by
+    refine tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _ ?_ ?_
+    · have h : Tendsto (fun u : ℝ => t - u) (𝓝 t) (𝓝 (t - t)) :=
+        (continuous_const.sub continuous_id).tendsto t
+      simpa using h.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with u hu
+      exact sub_pos.mpr (Set.mem_Iio.mp hu)
+  refine Tendsto.congr' ?_ (hg.comp hmap2)
+  filter_upwards [self_mem_nhdsWithin,
+    eventually_nhdsWithin_of_eventually_nhds (eventually_gt_nhds ht)] with u hu hu0
+  have hut : u < t := Set.mem_Iio.mp hu
+  have hu0' : (0 : ℝ) < u := hu0
+  have hd : (0 : ℝ) < t - u := sub_pos.mpr hut
+  have hcomp : T u (T (t - u) x) = T t x := by
+    have h3 : u + (t - u) = t := by ring
+    have h := T.map_add hu0'.le hd.le
+    rw [h3] at h
+    rw [h]
+    rfl
+  have hlin : T u ((t - u)⁻¹ • (T (t - u) x - x))
+      = (t - u)⁻¹ • (T u (T (t - u) x) - T u x) := by
+    rw [ContinuousLinearMap.map_smul_of_tower]
+    congr 1
+    simp
+  simp only [Function.comp_apply]
+  rw [show t - (t - u) = u by ring]
+  have hsl : slope (fun v : ℝ => T v x) t u = (u - t)⁻¹ • (T u x - T t x) := rfl
+  rw [hlin, hcomp, hsl, show u - t = -(t - u) by ring, inv_neg, neg_smul, ← smul_neg,
+    neg_sub]
+
+/-- **The orbit is differentiable at every positive time**, with derivative `T t y`.
+
+This is the classical statement: for `x` in the domain of the generator, `t ↦ T t x` is a genuine
+solution of `u' = A u` on `(0, ∞)`.  At `t = 0` only the right derivative exists
+(`hasDerivWithinAt_apply`). -/
+theorem hasDerivAt_apply {x y : E} (hx : T.HasGeneratorAt x y) {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun u : ℝ => T u x) (T t y) t := by
+  have hleft := T.hasDerivWithinAt_apply_Iic hx ht
+  have hright := T.hasDerivWithinAt_apply hx ht.le
+  refine (hleft.union hright).hasDerivAt ?_
+  rw [Set.Iic_union_Ici]
+  exact Filter.univ_mem
+
+/-- `hasDerivAt_apply` for an element of `genDomain`, with the generator applied. -/
+theorem hasDerivAt_generator (x : T.genDomain) {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (fun u : ℝ => T u (x : E)) (T t (T.generator x)) t :=
+  T.hasDerivAt_apply (T.hasGeneratorAt_generator x) ht
 
 omit [CompleteSpace E] in
 /-- **The orbit solves the abstract Cauchy problem**, phrased with the bundled generator

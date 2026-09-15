@@ -35,8 +35,9 @@ useless here.
 * `LinearPMap.isQuasiDissipative_iff_re_inner_le` — the Hilbert-space form of Definition 2.6.
 * `LinearPMap.generates_of_adjoint_quasiDissipative` — Proposition 2.8, the Hilbert-space
   criterion actually used to generate the bosonic semigroups.  Proved in
-  `MathematicalPhysics.OperatorSemigroup.Hilbert`, with an extra `IsClosed` hypothesis that the
-  paper's statement omits and cannot do without.
+  `MathematicalPhysics.OperatorSemigroup.Hilbert`, in two forms: one concluding about `A.closure`,
+  which is the paper's statement exactly as printed, and one concluding about `A` itself, which
+  buys that at the price of an `IsClosed` hypothesis.
 
 Theorems 2.5 (`LinearPMap.hille_yosida`) and 2.7 (`LinearPMap.lumer_phillips`), and
 `C0Semigroup.ext_of_generator_eq`, are in `MathematicalPhysics.OperatorSemigroup.Laplace`.
@@ -424,7 +425,7 @@ theorem LinearPMap.isQuasiDissipative_iff_re_inner_le {A : E →ₗ.[𝕜] E} {�
 
 /- **Proposition 2.8** — the Hilbert-space generation criterion — is proved in
 `MathematicalPhysics.OperatorSemigroup.Hilbert`.  It cannot be stated here: its proof needs
-Lumer–Phillips, which is built downstream.  Note that the statement there carries an extra
-`IsClosed` hypothesis; without it the proposition is false, and the file explains why. -/
+Lumer–Phillips, which is built downstream.  Two versions live there; see that file for which
+hypothesis buys which conclusion. -/
 
 end Hilbert
