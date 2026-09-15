@@ -392,6 +392,9 @@ theorem isPositivityPreserving_implemented (b : HilbertBasis ℕ ℂ H) (t : ℝ
     IsPositivityPreserving (P.implemented b t) :=
   P.isPositivityPreserving_implementedFamily t
 
+theorem norm_implemented_le (b : HilbertBasis ℕ ℂ H) (t : ℝ) :
+    ‖P.implemented b t‖ ≤ ‖P t‖ ^ 2 := P.norm_implementedFamily_le t
+
 /-- **A contraction semigroup implements a trace-norm contraction**: `‖Φ t‖ ≤ ‖P t‖² ≤ 1`. -/
 theorem isTraceNormContracting_implementedFamily (hP : P.IsContraction) {t : ℝ} (ht : 0 ≤ t) :
     IsTraceNormContracting (P.implementedFamily t) := by
@@ -422,6 +425,10 @@ theorem isQuasiContraction_implemented (b : HilbertBasis ℕ ℂ H) {ω : ℝ}
 theorem trace_implementedFamily_apply (t : ℝ) (x : TraceClassOp H) :
     trace ((P.implementedFamily t x).toCLM) = trace (star (P t) * P t * x.toCLM) :=
   TraceClassOp.trace_sandwich (P t) (star (P t)) x
+
+theorem trace_implemented_apply (b : HilbertBasis ℕ ℂ H) (t : ℝ) (x : TraceClassOp H) :
+    trace ((P.implemented b t x).toCLM) = trace (star (P t) * P t * x.toCLM) :=
+  P.trace_implementedFamily_apply t x
 
 /-- **`Φ t` preserves the trace exactly when `P t` is an isometry** — this direction: if
 `(P t)⋆ (P t) = 1` then `tr (P t x (P t)⋆) = tr x`.  Nothing of the sort holds for a general
