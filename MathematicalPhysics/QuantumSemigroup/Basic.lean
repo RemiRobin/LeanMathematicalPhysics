@@ -46,6 +46,20 @@ famously *not* `‖·‖`-continuous.  The trace norm is what makes the second b
   `IsTraceNormContracting.of_tendsto` — stability under strong limits.
 * `TraceClassOp.trace_eq_norm_of_nonneg` — `tr T = ‖T‖₁` for `T ≥ 0`, the bridge that turns
   trace preservation into an isometry statement on the positive cone.
+* `TraceClassOp.isDensityOperator_iff` — a density operator is exactly a positive element of
+  the unit sphere of `𝓢¹(H)`.
+* `IsPositivityPreserving.norm_apply_of_nonneg` and
+  `IsPositivityPreserving.isDensityOperator_apply` — a positivity- and trace-preserving map
+  is isometric on the positive cone, and maps states to states.
+
+## What is deliberately absent
+
+A positivity- and trace-preserving map is a `‖·‖₁`-contraction on the *positive cone*
+(`norm_apply_of_nonneg`), but `IsTraceNormContracting` on all of `𝓢¹(H)` is a strictly
+stronger statement: it needs the Jordan decomposition `T = T₊ - T₋` of a self-adjoint
+trace-class operator together with `‖T‖₁ = tr T₊ + tr T₋`, and for a general (non-self-adjoint)
+`T` the naive argument only gives the constant `2`.  `IsTraceNormContracting` is therefore
+kept as a hypothesis-shaped predicate here, not derived.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -198,6 +212,29 @@ theorem comp (hΦ : IsPositivityPreserving Φ) (hΨ : IsPositivityPreserving Ψ)
 
 theorem mul (hΦ : IsPositivityPreserving Φ) (hΨ : IsPositivityPreserving Ψ) :
     IsPositivityPreserving (Φ * Ψ) := hΦ.comp hΨ
+
+theorem zero : IsPositivityPreserving (0 : TraceClassOp H →L[ℂ] TraceClassOp H) :=
+  fun _ _ => le_of_eq (by simp)
+
+/-- The positivity-preserving maps are closed under addition, the positive operators being a
+cone. -/
+theorem add (hΦ : IsPositivityPreserving Φ) (hΨ : IsPositivityPreserving Ψ) :
+    IsPositivityPreserving (Φ + Ψ) := by
+  intro T hT
+  rw [add_apply, TraceClassOp.toCLM_add, ContinuousLinearMap.nonneg_iff_isPositive]
+  exact ((ContinuousLinearMap.nonneg_iff_isPositive _).mp (hΦ T hT)).add
+    ((ContinuousLinearMap.nonneg_iff_isPositive _).mp (hΨ T hT))
+
+/-- A finite sum of positivity-preserving maps preserves positivity. -/
+theorem sum {κ : Type*} (s : Finset κ) {Φ : κ → TraceClassOp H →L[ℂ] TraceClassOp H}
+    (hΦ : ∀ i ∈ s, IsPositivityPreserving (Φ i)) : IsPositivityPreserving (∑ i ∈ s, Φ i) := by
+  classical
+  induction s using Finset.induction with
+  | empty => simpa using zero
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha]
+    exact (hΦ a (Finset.mem_insert_self a s)).add
+      (ih fun i hi => hΦ i (Finset.mem_insert_of_mem hi))
 
 /-- **Positivity preservation survives strong limits.**
 
