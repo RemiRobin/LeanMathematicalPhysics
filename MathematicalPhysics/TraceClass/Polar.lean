@@ -42,8 +42,14 @@ Composing the extension with the orthogonal projection onto `polarSupport T` yie
 * `ker_cfcAbs` — `ker |T| = ker T`.
 * `polar_mul_abs` — **`polar T * |T| = T`**, the polar decomposition.
 * `norm_polar_le` — `‖polar T‖ ≤ 1`.
-* `tsum_enorm_inner_le_traceNorm` — `∑ᵢ ‖⟪eᵢ, T eᵢ⟫‖ ≤ ‖T‖₁`, the absolute convergence of
-  the trace of a trace-class operator.  This is the first dividend of the decomposition.
+* `polar_star_mul` — **`(polar T)⋆ T = |T|`**, the decomposition read backwards.  This is what
+  makes the supremum in the variational formula for `‖T‖₁` *attained*.
+* `hsSum_eq_hsSum'`, `hsSum_mul_left_le`, `hsSum_mul_right_le` — the Hilbert–Schmidt sum is
+  basis independent for every bounded operator, and shrinks under composition with a
+  contraction on either side.
+* `tsum_enorm_inner_comp_le_traceNorm` — `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁` for every contraction
+  `R`, and its case `R = 1`, `tsum_enorm_inner_le_traceNorm`: the absolute convergence of the
+  trace of a trace-class operator.  This is the first dividend of the decomposition.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -230,24 +236,24 @@ theorem hsSum_adjoint (A : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) (c : Hilbe
     _ = hsSum A b := (hsSum_eq_tsum_tsum A b c).symm
 
 /-- The square root of `|T|`, the operator through which the trace splits by Cauchy–Schwarz. -/
-private noncomputable def absSqrt (T : H →L[ℂ] H) : H →L[ℂ] H := CFC.sqrt (CFC.abs T)
+noncomputable def absSqrt (T : H →L[ℂ] H) : H →L[ℂ] H := CFC.sqrt (CFC.abs T)
 
 /-- `√|T| · √|T| = |T|`, legitimate because `|T|` is nonnegative. -/
-private lemma absSqrt_mul_absSqrt (T : H →L[ℂ] H) : absSqrt T * absSqrt T = CFC.abs T :=
+lemma absSqrt_mul_absSqrt (T : H →L[ℂ] H) : absSqrt T * absSqrt T = CFC.abs T :=
   CFC.sqrt_mul_sqrt_self _ (CFC.abs_nonneg T)
 
 /-- `√|T|` is self-adjoint, being nonnegative. -/
-private lemma isSelfAdjoint_absSqrt (T : H →L[ℂ] H) : IsSelfAdjoint (absSqrt T) :=
+lemma isSelfAdjoint_absSqrt (T : H →L[ℂ] H) : IsSelfAdjoint (absSqrt T) :=
   isSelfAdjoint_cfcSqrt _
 
 /-- The Hilbert–Schmidt sum of `√|T|` *is* the trace norm of `T`, by definition of `posTrace`. -/
-private lemma hsSum_absSqrt (T : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
+lemma hsSum_absSqrt (T : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
     hsSum (absSqrt T) b = traceNorm T :=
   (posTrace_eq (CFC.abs T) b).symm
 
 /-- The diagonal matrix element of `T` split by Cauchy–Schwarz:
 `⟪e, T e⟫ = ⟪√|T| U⋆ e, √|T| e⟫`, where `U = polar T`. -/
-private lemma inner_diag_eq (T : H →L[ℂ] H) (x : H) :
+lemma inner_diag_eq (T : H →L[ℂ] H) (x : H) :
     (inner ℂ x (T x) : ℂ) =
       inner ℂ (absSqrt T (ContinuousLinearMap.adjoint (polar T) x)) (absSqrt T x) := by
   have h1 : T x = polar T (absSqrt T (absSqrt T x)) := by
@@ -257,59 +263,178 @@ private lemma inner_diag_eq (T : H →L[ℂ] H) (x : H) :
   rw [h1, ← ContinuousLinearMap.adjoint_inner_left (polar T),
     ← ContinuousLinearMap.adjoint_inner_left (absSqrt T), (isSelfAdjoint_absSqrt T).adjoint_eq]
 
-/-- **The trace of a trace-class operator converges absolutely:**
-`∑ᵢ ‖⟪eᵢ, T eᵢ⟫‖ ≤ ‖T‖₁`, in any Hilbert basis.
+/-! ### The adjoint form of the polar decomposition -/
 
-Write `T = U |T|` and split `|T| = √|T| · √|T|`, so that `⟪e, T e⟫ = ⟪√|T| U⋆ e, √|T| e⟫`.
-Cauchy–Schwarz and `2ab ≤ a² + b²` bound `2‖⟪e, Te⟫‖` by the sum of two Hilbert–Schmidt
-terms.  The second sums to `‖T‖₁` by definition; the first sums to the Hilbert–Schmidt sum of
-`(√|T| U⋆)⋆ = U √|T|` (by `hsSum_adjoint`), which is at most that of `√|T|` because `U` is a
-contraction. -/
-theorem tsum_enorm_inner_le_traceNorm (T : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
-    ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
-  set U := polar T with hU
+/-- Two-vector form of `inner_cfcAbs_self`: `⟪|T| x, |T| y⟫ = ⟪T x, T y⟫`.  The proof is the
+one-vector one verbatim: one factor of the self-adjoint `|T|` crosses the inner product and
+`|T|² = T⋆T` finishes the job. -/
+theorem inner_cfcAbs_cfcAbs (T : H →L[ℂ] H) (x y : H) :
+    (inner ℂ (CFC.abs T x) (CFC.abs T y) : ℂ) = inner ℂ (T x) (T y) := by
+  rw [← ContinuousLinearMap.adjoint_inner_left (CFC.abs T), (isSelfAdjoint_cfcAbs T).adjoint_eq,
+    cfcAbs_cfcAbs_apply, ContinuousLinearMap.adjoint_inner_left]
+
+/-- **`⟪U y, T x⟫ = ⟪y, |T| x⟫`** for `U = polar T`.
+
+On the range of `|T|` this is `⟪T w, T x⟫ = ⟪|T| w, |T| x⟫`, i.e. `inner_cfcAbs_cfcAbs`; both
+sides are continuous in `y`, so density of that range in `polarSupport T` extends the
+identity to the whole support, and the orthogonal projection takes care of the rest (the
+component of `y` in `ker |T|` is killed on the left and is orthogonal to `|T| x` on the
+right). -/
+theorem inner_polar_apply (T : H →L[ℂ] H) (x y : H) :
+    (inner ℂ (polar T y) (T x) : ℂ) = inner ℂ y (CFC.abs T x) := by
+  -- Step 1: the identity on the support, by density.
+  have key : ∀ p : polarSupport T,
+      (inner ℂ (polarRestrict T p) (T x) : ℂ) = inner ℂ (p : H) (CFC.abs T x) := by
+    have hg : Continuous fun p : polarSupport T => (inner ℂ (polarRestrict T p) (T x) : ℂ) :=
+      (polarRestrict T).continuous.inner continuous_const
+    have hh : Continuous fun p : polarSupport T => (inner ℂ (p : H) (CFC.abs T x) : ℂ) :=
+      continuous_subtype_val.inner continuous_const
+    have hcomp : (fun p : polarSupport T => (inner ℂ (polarRestrict T p) (T x) : ℂ)) ∘
+        (cfcAbsToSupport T) = (fun p : polarSupport T => (inner ℂ (p : H) (CFC.abs T x) : ℂ)) ∘
+        (cfcAbsToSupport T) := by
+      funext w
+      simp only [Function.comp_apply, polarRestrict_apply_cfcAbs, coe_cfcAbsToSupport_apply]
+      exact (inner_cfcAbs_cfcAbs T w x).symm
+    exact fun p => congrFun ((denseRange_cfcAbsToSupport T).equalizer hg hh hcomp) p
+  -- Step 2: put the orthogonal projection back in.
+  have hproj := Submodule.inner_orthogonalProjectionOnto_eq_of_mem_right
+    (K := polarSupport T) ⟨CFC.abs T x, cfcAbs_apply_mem_polarSupport T x⟩ y
+  rw [Submodule.coe_inner] at hproj
+  exact (key _).trans hproj
+
+/-- **`U⋆ T = |T|`** for `U = polar T`: the polar decomposition read backwards.
+
+Together with `‖U⋆‖ ≤ 1` this is what makes the variational formula for the trace norm work:
+the supremum defining `‖T‖₁` is *attained* at `V = U⋆`. -/
+theorem polar_star_mul (T : H →L[ℂ] H) : star (polar T) * T = CFC.abs T := by
+  rw [ContinuousLinearMap.star_eq_adjoint]
+  ext x
+  refine ext_inner_left ℂ fun y => ?_
+  rw [mul_apply_eq_comp, ContinuousLinearMap.adjoint_inner_right, inner_polar_apply]
+
+/-- `‖U⋆‖ ≤ 1`, the adjoint being an isometry for the operator norm. -/
+theorem norm_star_polar_le (T : H →L[ℂ] H) : ‖star (polar T)‖ ≤ 1 := by
+  rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint.norm_map]
+  exact norm_polar_le T
+
+/-! ### Hilbert–Schmidt sums under composition -/
+
+/-- **The Hilbert–Schmidt sum does not depend on the basis** — for *any* bounded operator, not
+only a self-adjoint one.  Apply `hsSum_adjoint` twice, once with the pair `(b, c)` and once
+with `(c, c)`: both computations produce `hsSum A⋆ c`. -/
+theorem hsSum_eq_hsSum' (A : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) (c : HilbertBasis κ ℂ H) :
+    hsSum A b = hsSum A c :=
+  (hsSum_adjoint A b c).symm.trans (hsSum_adjoint A c c)
+
+omit [CompleteSpace H] in
+/-- Composing on the left with a contraction can only shrink the Hilbert–Schmidt sum: it
+shrinks every term `‖R (A eᵢ)‖`. -/
+theorem hsSum_mul_left_le {R A : H →L[ℂ] H} (hR : ‖R‖ ≤ 1) (b : HilbertBasis ι ℂ H) :
+    hsSum (R * A) b ≤ hsSum A b := by
+  refine ENNReal.tsum_le_tsum fun i => ?_
+  have hle : ‖(R * A) (b i)‖ ≤ ‖A (b i)‖ := by
+    refine (R.le_opNorm _).trans ?_
+    simpa using mul_le_mul_of_nonneg_right hR (norm_nonneg (A (b i)))
+  gcongr
+  exact_mod_cast hle
+
+/-- Composing on the **right** with a contraction also shrinks the Hilbert–Schmidt sum.  The
+argument is the left one applied to the adjoint: `hsSum` is adjoint-invariant, and
+`(A R)⋆ = R⋆ A⋆` composes on the left. -/
+theorem hsSum_mul_right_le {A R : H →L[ℂ] H} (hR : ‖R‖ ≤ 1) (b : HilbertBasis ι ℂ H) :
+    hsSum (A * R) b ≤ hsSum A b := by
+  have hadj : ContinuousLinearMap.adjoint (A * R) =
+      ContinuousLinearMap.adjoint R * ContinuousLinearMap.adjoint A := by
+    rw [← ContinuousLinearMap.star_eq_adjoint, ← ContinuousLinearMap.star_eq_adjoint,
+      ← ContinuousLinearMap.star_eq_adjoint, star_mul]
+  have hRadj : ‖ContinuousLinearMap.adjoint R‖ ≤ 1 := by
+    rwa [ContinuousLinearMap.adjoint.norm_map]
+  calc hsSum (A * R) b
+      = hsSum (ContinuousLinearMap.adjoint (A * R)) b := (hsSum_adjoint _ b b).symm
+    _ = hsSum (ContinuousLinearMap.adjoint R * ContinuousLinearMap.adjoint A) b := by rw [hadj]
+    _ ≤ hsSum (ContinuousLinearMap.adjoint A) b := hsSum_mul_left_le hRadj b
+    _ = hsSum A b := hsSum_adjoint A b b
+
+/-! ### Absolute convergence of the trace -/
+
+/-- `⟪√|T| u, √|T| x⟫ = ⟪u, |T| x⟫`: one factor of the self-adjoint `√|T|` crosses the inner
+product and the two factors recombine into `|T|`. -/
+lemma inner_absSqrt_absSqrt (T : H →L[ℂ] H) (u x : H) :
+    (inner ℂ (absSqrt T u) (absSqrt T x) : ℂ) = inner ℂ u (CFC.abs T x) := by
+  have h := ContinuousLinearMap.adjoint_inner_right (absSqrt T) u (absSqrt T x)
+  rw [(isSelfAdjoint_absSqrt T).adjoint_eq] at h
+  rw [← h]
+  congr 1
+  have h2 : (absSqrt T * absSqrt T) x = CFC.abs T x := by rw [absSqrt_mul_absSqrt]
+  simpa [mul_apply_eq_comp] using h2
+
+/-- The diagonal matrix element of `R T` split by Cauchy–Schwarz:
+`⟪e, R T e⟫ = ⟪√|T| (R U)⋆ e, √|T| e⟫`, where `U = polar T`.  Taking `R = 1` recovers
+`inner_diag_eq`. -/
+lemma inner_comp_diag_eq (T R : H →L[ℂ] H) (x : H) :
+    (inner ℂ x ((R * T) x) : ℂ) =
+      inner ℂ ((absSqrt T * ContinuousLinearMap.adjoint (R * polar T)) x) (absSqrt T x) := by
+  simp only [mul_apply_eq_comp]
+  rw [inner_absSqrt_absSqrt, ContinuousLinearMap.adjoint_inner_left, mul_apply_eq_comp,
+    polar_apply_cfcAbs]
+
+/-- **The trace of `R T` converges absolutely, with `‖T‖₁` for bound**, for every contraction
+`R` and in every Hilbert basis: `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁`.
+
+Write `T = U |T|` and split `|T| = √|T| · √|T|`, so that `⟪e, R T e⟫ = ⟪√|T| (RU)⋆ e, √|T| e⟫`.
+Cauchy–Schwarz and `2ab ≤ a² + b²` bound `2‖⟪e, R T e⟫‖` by the sum of two Hilbert–Schmidt
+terms.  The second sums to `‖T‖₁` by definition of the trace norm; the first is the
+Hilbert–Schmidt sum of `√|T|` composed on the right with the contraction `(RU)⋆`, hence is at
+most `‖T‖₁` as well.
+
+The free contraction `R` costs nothing here and buys a great deal later: with `R = 1` it is
+the absolute convergence of `tr T`, and with `R` ranging over the unit ball it is the `≥` half
+of the variational formula for `‖T‖₁`. -/
+theorem tsum_enorm_inner_comp_le_traceNorm (T : H →L[ℂ] H) {R : H →L[ℂ] H} (hR : ‖R‖ ≤ 1)
+    (b : HilbertBasis ι ℂ H) :
+    ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
   set S := absSqrt T with hS
-  set A := S * ContinuousLinearMap.adjoint U with hA
-  -- Pointwise: `2‖⟪eᵢ, T eᵢ⟫‖ ≤ ‖A eᵢ‖² + ‖S eᵢ‖²`, by Cauchy–Schwarz and `2ab ≤ a² + b²`.
-  have hpt : ∀ i : ι, 2 * (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤
+  set A := S * ContinuousLinearMap.adjoint (R * polar T) with hA
+  -- Pointwise: `2‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖A eᵢ‖² + ‖S eᵢ‖²`, by Cauchy–Schwarz and `2ab ≤ a² + b²`.
+  have hpt : ∀ i : ι, 2 * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤
       (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2 := by
     intro i
-    have hcs : ‖inner ℂ (b i) (T (b i))‖ ≤ ‖A (b i)‖ * ‖S (b i)‖ := by
-      rw [inner_diag_eq T (b i), ← hU, ← hS]
+    have hcs : ‖inner ℂ (b i) ((R * T) (b i))‖ ≤ ‖A (b i)‖ * ‖S (b i)‖ := by
+      rw [inner_comp_diag_eq T R (b i), ← hS, ← hA]
       exact norm_inner_le_norm _ _
-    have hnn : 2 * ‖inner ℂ (b i) (T (b i))‖₊ ≤ ‖A (b i)‖₊ ^ 2 + ‖S (b i)‖₊ ^ 2 := by
+    have hnn : 2 * ‖inner ℂ (b i) ((R * T) (b i))‖₊ ≤ ‖A (b i)‖₊ ^ 2 + ‖S (b i)‖₊ ^ 2 := by
+      -- Freeze the matrix element: `push_cast` would otherwise unfold `R * T` inside it.
+      set z : ℂ := inner ℂ (b i) ((R * T) (b i)) with hz
       rw [← NNReal.coe_le_coe]
       push_cast
       nlinarith [sq_nonneg (‖A (b i)‖ - ‖S (b i)‖), hcs]
-    calc (2 : ℝ≥0∞) * (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞)
-        = ((2 * ‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0) : ℝ≥0∞) := by push_cast; ring
+    calc (2 : ℝ≥0∞) * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞)
+        = ((2 * ‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0) : ℝ≥0∞) := by push_cast; ring
       _ ≤ ((‖A (b i)‖₊ ^ 2 + ‖S (b i)‖₊ ^ 2 : ℝ≥0) : ℝ≥0∞) := by exact_mod_cast hnn
       _ = (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2 := by push_cast; ring
   have hSsum : hsSum S b = traceNorm T := hsSum_absSqrt T b
-  -- `∑ᵢ ‖A eᵢ‖² = ∑ᵢ ‖A⋆ eᵢ‖² = ∑ᵢ ‖U √|T| eᵢ‖² ≤ ∑ᵢ ‖√|T| eᵢ‖² = ‖T‖₁`.
+  -- `∑ᵢ ‖A eᵢ‖² ≤ ∑ᵢ ‖√|T| eᵢ‖² = ‖T‖₁`, because `(RU)⋆` is a contraction.
   have hAsum : hsSum A b ≤ traceNorm T := by
-    have hadj : ContinuousLinearMap.adjoint A = U * S := by
-      rw [hA, ← ContinuousLinearMap.star_eq_adjoint, star_mul,
-        ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_adjoint,
-        ContinuousLinearMap.star_eq_adjoint, hS, (isSelfAdjoint_absSqrt T).adjoint_eq]
-    have h1 : hsSum A b = hsSum (U * S) b := by rw [← hadj, hsSum_adjoint A b b]
-    rw [h1, ← hSsum, hsSum, hsSum]
-    refine ENNReal.tsum_le_tsum fun i => ?_
-    have hle : ‖(U * S) (b i)‖ ≤ ‖S (b i)‖ := by
-      have h2 : ‖(U * S) (b i)‖ ≤ ‖U‖ * ‖S (b i)‖ := U.le_opNorm _
-      have h3 : ‖U‖ * ‖S (b i)‖ ≤ 1 * ‖S (b i)‖ :=
-        mul_le_mul_of_nonneg_right (hU ▸ norm_polar_le T) (norm_nonneg _)
-      rw [one_mul] at h3
-      exact h2.trans h3
-    gcongr
-    exact_mod_cast hle
+    rw [hA, ← hSsum]
+    refine hsSum_mul_right_le ?_ b
+    rw [ContinuousLinearMap.adjoint.norm_map]
+    refine (norm_mul_le _ _).trans ?_
+    simpa using mul_le_mul hR (norm_polar_le T) (norm_nonneg _) zero_le_one
   -- Assemble, then cancel the harmless factor `2`.
-  have hmain : 2 * ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤ 2 * traceNorm T := by
-    calc 2 * ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞)
-        = ∑' i, 2 * (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) := ENNReal.tsum_mul_left.symm
+  have hmain : 2 * ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) ≤ 2 * traceNorm T := by
+    calc 2 * ∑' i, (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞)
+        = ∑' i, 2 * (‖inner ℂ (b i) ((R * T) (b i))‖₊ : ℝ≥0∞) := ENNReal.tsum_mul_left.symm
       _ ≤ ∑' i, ((‖A (b i)‖₊ : ℝ≥0∞) ^ 2 + (‖S (b i)‖₊ : ℝ≥0∞) ^ 2) :=
           ENNReal.tsum_le_tsum hpt
       _ = hsSum A b + hsSum S b := ENNReal.tsum_add
       _ ≤ traceNorm T + traceNorm T := add_le_add hAsum hSsum.le
       _ = 2 * traceNorm T := (two_mul _).symm
   exact (ENNReal.mul_le_mul_iff_right two_ne_zero (by norm_num)).mp hmain
+
+/-- **The trace of a trace-class operator converges absolutely:**
+`∑ᵢ ‖⟪eᵢ, T eᵢ⟫‖ ≤ ‖T‖₁`, in any Hilbert basis.  The case `R = 1` of
+`tsum_enorm_inner_comp_le_traceNorm`. -/
+theorem tsum_enorm_inner_le_traceNorm (T : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
+    ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
+  have hone : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+  simpa using tsum_enorm_inner_comp_le_traceNorm T hone b
