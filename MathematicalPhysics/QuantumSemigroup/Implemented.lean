@@ -68,12 +68,11 @@ basis-independent, and so is the semigroup (`implemented_eq`).
 * `C0Semigroup.hasGeneratorAt_implemented` — the product rule
   `A |u⟩⟨v| + |u⟩⟨v| A⋆ = |A u⟩⟨v| + |u⟩⟨A v|` on the domain of the generator.
 
-## Where the helpers belong
+## Supporting API
 
-`rankOne_real_smul_left`, `rankOne_zero_left`, `traceNorm_rankOne_le` and the whole
-`TraceClassOp.mkRankOne` API are statements about the trace class alone and belong in
-`MathematicalPhysics.TraceClass.Banach`, next to `traceNorm_rankOne_self` and `rankOneTC`;
-they are kept here only to avoid editing that file.
+The rank-one operators with an arbitrary bra vector — `TraceClassOp.mkRankOne`,
+`traceNorm_rankOne_le`, `tendsto_mkRankOne` — live in `MathematicalPhysics.TraceClass.Banach`,
+next to `rankOneTC`; this file only uses them.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
