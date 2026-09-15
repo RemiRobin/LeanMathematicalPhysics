@@ -38,6 +38,7 @@ import MathematicalPhysics.Bosonic.Embed
 import MathematicalPhysics.Bosonic.Density
 import MathematicalPhysics.Bosonic.Drift
 import MathematicalPhysics.Bosonic.Dissipativity
+import MathematicalPhysics.Bosonic.Regulariser
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
