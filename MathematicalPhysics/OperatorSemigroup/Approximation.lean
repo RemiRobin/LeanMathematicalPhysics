@@ -77,22 +77,6 @@ variable {𝕜 : Type*} [RCLike 𝕜]
   {X₂ : Type*} [NormedAddCommGroup X₂] [NormedSpace 𝕜 X₂] [NormedSpace ℝ X₂]
     [IsScalarTower ℝ 𝕜 X₂]
 
-/-! ### Two bookkeeping lemmas about the real scalar action
-
-A `𝕜`-linear map is in particular `ℝ`-linear, through `IsScalarTower ℝ 𝕜 _`.  Mathlib has no
-direct rewrite for this on a bundled `𝕜`-map applied to `r • v` with `r : ℝ`, so we make one. -/
-
-/-- A continuous `𝕜`-linear map commutes with the real scalar action. -/
-theorem map_real_smul (ι : X₁ →L[𝕜] X₂) (r : ℝ) (v : X₁) : ι (r • v) = r • ι v := by
-  have e : ι ((r : 𝕜) • v) = (r : 𝕜) • ι v := by simp
-  rw [RCLike.real_smul_eq_coe_smul (K := 𝕜) r v, e,
-    ← RCLike.real_smul_eq_coe_smul (K := 𝕜) r (ι v)]
-
-/-- The combination actually needed: `ι` applied to `r • u - v`. -/
-theorem map_real_smul_sub (ι : X₁ →L[𝕜] X₂) (r : ℝ) (u v : X₁) :
-    ι (r • u - v) = r • ι u - ι v := by
-  have e : ι (r • u - v) = ι (r • u) - ι v := by simp
-  rw [e, map_real_smul]
 
 /-! ### The approximation lemma -/
 
@@ -305,7 +289,7 @@ theorem dense_quasiRange_pmapOfInclusion (ι : X₁ →L[𝕜] X₂) (hι : Func
   refine ⟨⟨ι (x : X₁), mem_map_coe ι x⟩, ?_⟩
   change (lam + ω) • ι (x : X₁) - pmapOfInclusion ι hι D A ⟨ι (x : X₁), mem_map_coe ι x⟩
     = ι ((lam + ω) • (x : X₁) - A x)
-  rw [pmapOfInclusion_apply, map_real_smul_sub]
+  rw [pmapOfInclusion_apply, ContinuousLinearMap.map_real_smul_sub]
 
 /-! ### The generation theorem -/
 

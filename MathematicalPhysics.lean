@@ -11,6 +11,7 @@ import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
+import MathematicalPhysics.OperatorSemigroup.Approximation
 import MathematicalPhysics.OperatorSemigroup.Hilbert
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs

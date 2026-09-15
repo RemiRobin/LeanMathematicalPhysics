@@ -41,3 +41,30 @@ noncomputable instance ContinuousLinearMap.normedAlgebraReal :
 on `E →L[𝕜] E`; in particular there is no diamond. -/
 example : (ContinuousLinearMap.normedAlgebraReal (𝕜 := 𝕜) (E := E)).toAlgebra.toModule
     = (inferInstance : Module ℝ (E →L[𝕜] E)) := rfl
+
+/-! ### A continuous `𝕜`-linear map commutes with the real scalar action
+
+`map_smul` only fires for the ring a map is bundled over.  With `IsScalarTower ℝ 𝕜 _` on both
+sides the real action is the restriction of the `𝕜`-action, so a `𝕜`-linear map is `ℝ`-linear too;
+Mathlib has no direct rewrite for this, and every file in this development used to open-code
+`RCLike.real_smul_eq_coe_smul` for it. -/
+
+section RealSmul
+
+variable {X₁ X₂ : Type*} [NormedAddCommGroup X₁] [NormedSpace 𝕜 X₁] [NormedSpace ℝ X₁]
+  [IsScalarTower ℝ 𝕜 X₁] [NormedAddCommGroup X₂] [NormedSpace 𝕜 X₂] [NormedSpace ℝ X₂]
+  [IsScalarTower ℝ 𝕜 X₂]
+
+/-- A continuous `𝕜`-linear map commutes with the real scalar action. -/
+theorem ContinuousLinearMap.map_real_smul (ι : X₁ →L[𝕜] X₂) (r : ℝ) (v : X₁) : ι (r • v) = r • ι v := by
+  have e : ι ((r : 𝕜) • v) = (r : 𝕜) • ι v := by simp
+  rw [RCLike.real_smul_eq_coe_smul (K := 𝕜) r v, e,
+    ← RCLike.real_smul_eq_coe_smul (K := 𝕜) r (ι v)]
+
+/-- The combination actually needed: `ι` applied to `r • u - v`. -/
+theorem ContinuousLinearMap.map_real_smul_sub (ι : X₁ →L[𝕜] X₂) (r : ℝ) (u v : X₁) :
+    ι (r • u - v) = r • ι u - ι v := by
+  have e : ι (r • u - v) = ι (r • u) - ι v := by simp
+  rw [e, ContinuousLinearMap.map_real_smul]
+
+end RealSmul
