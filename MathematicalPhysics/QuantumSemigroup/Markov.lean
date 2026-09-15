@@ -1,0 +1,146 @@
+/-
+Copyright (c) 2026 Rémi Robin. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Rémi Robin
+-/
+import MathematicalPhysics.QuantumSemigroup.Basic
+import MathematicalPhysics.OperatorSemigroup.Bounded
+
+/-!
+# Quantum Markov semigroups
+
+A **quantum Markov semigroup** (a *quantum dynamical semigroup*, in the Schrödinger picture)
+is a `C₀`-semigroup `P t` on the trace-class operators `𝓢¹(H)` such that every `P t`,
+`t ≥ 0`, is positivity preserving and trace preserving.  It is the general form of the
+irreversible time evolution of an open quantum system: the Lindblad/GKSL equation
+`ρ' = 𝓛 ρ` is the special case where the generator `𝓛` is of GKSL form.
+
+## Design
+
+`C0Semigroup ℂ (TraceClassOp H)` indexes its operators by all of `ℝ`, the values at negative
+times being unconstrained.  The two structural axioms are therefore imposed only for
+`0 ≤ t`, and every lemma below carries that hypothesis.
+
+The `C0Semigroup` structure is inherited through `extends`, and a `FunLike` instance makes
+`P t : TraceClassOp H →L[ℂ] TraceClassOp H` the notation for the operator at time `t`;
+`QuantumMarkovSemigroup.coe_toC0Semigroup` transports the `C0Semigroup` API across it.
+
+## Main results
+
+* `QuantumMarkovSemigroup.norm_apply_of_nonneg` — `‖P t ρ‖₁ = ‖ρ‖₁` for `ρ ≥ 0`: the
+  semigroup is *isometric*, not merely contractive, on the positive cone.  (The trace norm
+  of a positive operator is its trace, and the trace is conserved.)
+* `QuantumMarkovSemigroup.isDensityOperator_apply` — **a density operator evolves to a
+  density operator.**  This is the physical content of the definition.
+* `QuantumMarkovSemigroup.continuousOn_apply` — the orbit `t ↦ P t ρ` of a state is
+  continuous on `[0, ∞)`, so the evolution really is a trajectory in the state space.
+-/
+
+open Filter Topology
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- A **quantum Markov semigroup** on `H`: a `C₀`-semigroup of operators on the trace-class
+operators `𝓢¹(H)`, each of which (at nonnegative time) preserves positivity and the trace. -/
+structure QuantumMarkovSemigroup (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] extends C0Semigroup ℂ (TraceClassOp H) where
+  /-- Every operator of the semigroup maps positive operators to positive operators. -/
+  isPositivityPreserving' : ∀ t : ℝ, 0 ≤ t → IsPositivityPreserving (toC0Semigroup t)
+  /-- Every operator of the semigroup conserves the trace. -/
+  isTracePreserving' : ∀ t : ℝ, 0 ≤ t → IsTracePreserving (toC0Semigroup t)
+
+namespace QuantumMarkovSemigroup
+
+noncomputable instance :
+    FunLike (QuantumMarkovSemigroup H) ℝ (TraceClassOp H →L[ℂ] TraceClassOp H) where
+  coe P := ⇑P.toC0Semigroup
+  coe_injective P Q h := by
+    cases P
+    cases Q
+    simpa using DFunLike.coe_injective h
+
+variable (P : QuantumMarkovSemigroup H)
+
+@[simp] theorem coe_toC0Semigroup : ⇑P.toC0Semigroup = ⇑P := rfl
+
+/-! ### The two structural properties -/
+
+theorem isPositivityPreserving {t : ℝ} (ht : 0 ≤ t) : IsPositivityPreserving (P t) :=
+  P.isPositivityPreserving' t ht
+
+theorem isTracePreserving {t : ℝ} (ht : 0 ≤ t) : IsTracePreserving (P t) :=
+  P.isTracePreserving' t ht
+
+/-! ### The semigroup law, transported across the `FunLike` coercion -/
+
+@[simp] theorem apply_zero_eq_one : P 0 = 1 := P.toC0Semigroup.map_zero
+
+@[simp] theorem apply_zero (T : TraceClassOp H) : P 0 T = T := P.toC0Semigroup.apply_zero T
+
+theorem map_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) : P (s + t) = (P s).comp (P t) :=
+  P.toC0Semigroup.map_add hs ht
+
+theorem apply_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) (T : TraceClassOp H) :
+    P (s + t) T = P s (P t T) :=
+  P.toC0Semigroup.apply_add hs ht T
+
+/-! ### Consistency: the two properties are closed under the semigroup law -/
+
+/-- The semigroup law is consistent with the axioms: `P (s + t)`, being `P s ∘ P t`, is
+positivity preserving because each factor is.  (A sanity check, and the shape of the
+argument any construction of such a semigroup will need.) -/
+theorem isPositivityPreserving_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) :
+    IsPositivityPreserving (P (s + t)) := by
+  rw [P.map_add hs ht]
+  exact (P.isPositivityPreserving hs).comp (P.isPositivityPreserving ht)
+
+/-- Trace preservation is likewise multiplicative along the semigroup law. -/
+theorem isTracePreserving_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) :
+    IsTracePreserving (P (s + t)) := by
+  rw [P.map_add hs ht]
+  exact (P.isTracePreserving hs).comp (P.isTracePreserving ht)
+
+/-! ### Behaviour on the positive cone -/
+
+/-- **The evolution is isometric on the positive cone**: `‖P t ρ‖₁ = ‖ρ‖₁` for `ρ ≥ 0`.
+
+For a positive operator the trace norm is the trace, which is conserved; and `P t ρ` is
+again positive, so the same identification applies to it.  In particular `P t` is a
+contraction for `‖·‖₁` when restricted to positive elements. -/
+theorem norm_apply_of_nonneg {t : ℝ} (ht : 0 ≤ t) {T : TraceClassOp H} (hT : 0 ≤ T.toCLM) :
+    ‖P t T‖ = ‖T‖ :=
+  (P.isPositivityPreserving ht).norm_apply_of_nonneg (P.isTracePreserving ht) hT
+
+theorem norm_apply_le_of_nonneg {t : ℝ} (ht : 0 ≤ t) {T : TraceClassOp H} (hT : 0 ≤ T.toCLM) :
+    ‖P t T‖ ≤ ‖T‖ :=
+  (P.norm_apply_of_nonneg ht hT).le
+
+/-- The positive cone is invariant. -/
+theorem nonneg_apply {t : ℝ} (ht : 0 ≤ t) {T : TraceClassOp H} (hT : 0 ≤ T.toCLM) :
+    0 ≤ (P t T).toCLM :=
+  P.isPositivityPreserving ht T hT
+
+/-- The trace is a conserved quantity of the evolution. -/
+theorem trace_apply {t : ℝ} (ht : 0 ≤ t) (T : TraceClassOp H) :
+    trace (P t T).toCLM = trace T.toCLM :=
+  P.isTracePreserving ht T
+
+/-! ### States evolve to states -/
+
+/-- **A density operator evolves to a density operator.**
+
+This is the physical content of the whole definition, and — by design — a one-line
+corollary of `IsPositivityPreserving.isDensityOperator_apply`: positivity gives
+`P t ρ ≥ 0`, trace conservation gives it unit trace, and those two together *are*
+`IsDensityOperator`. -/
+theorem isDensityOperator_apply {t : ℝ} (ht : 0 ≤ t) {ρ : TraceClassOp H}
+    (hρ : IsDensityOperator ρ.toCLM) : IsDensityOperator (P t ρ).toCLM :=
+  (P.isPositivityPreserving ht).isDensityOperator_apply (P.isTracePreserving ht) hρ
+
+/-- The orbit of a state is a genuine trajectory: `t ↦ P t ρ` is continuous on `[0, ∞)`,
+and stays in the state space by `isDensityOperator_apply`. -/
+theorem continuousOn_apply (T : TraceClassOp H) :
+    ContinuousOn (fun t : ℝ => P t T) (Set.Ici 0) :=
+  P.toC0Semigroup.continuousOn_apply T
+
+end QuantumMarkovSemigroup
