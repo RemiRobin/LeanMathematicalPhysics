@@ -35,6 +35,8 @@ needs.
 * `traceClass` — the trace-class operators as a `Submodule ℂ (H →L[ℂ] H)` (A3).
 * `TraceClassOp` — the same, bundled as a type with its own norm; it is a
   `NormedAddCommGroup`, a `NormedSpace ℂ`, and a `CompleteSpace`.
+* `rankOneTC`, `TraceClassOp.mkRankOne` — the matrix units `|x⟩⟨y|` inside `𝓢¹(H)`.
+* `innerTC` — the continuous linear functional `T ↦ ⟪v, T v⟫` on `𝓢¹(H)`.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -398,6 +400,35 @@ noncomputable def rankOneTC {ι : Type*} (b : HilbertBasis ι ℂ H) (m n : ι) 
 
 @[simp] theorem toCLM_rankOneTC {ι : Type*} (b : HilbertBasis ι ℂ H) (m n : ι) :
     (rankOneTC b m n).toCLM = rankOne (b n) (b m) := rfl
+
+/-! ### The matrix-element functionals `T ↦ ⟪v, T v⟫` -/
+
+/-- The continuous linear functional `T ↦ ⟪v, T v⟫` on `𝓢¹(H)`; it is bounded by `‖v‖²`
+because `‖T‖ ≤ ‖T‖₁`.  Testing a Bochner integral in `𝓢¹(H)` against these functionals is how
+positivity is transported through it. -/
+noncomputable def innerTC (v : H) : TraceClassOp H →L[ℂ] ℂ :=
+  LinearMap.mkContinuous
+    { toFun := fun T => inner ℂ v (T.toCLM v)
+      map_add' := fun T S => by
+        have e : (T + S).toCLM = T.toCLM + S.toCLM := TraceClassOp.toCLM_add T S
+        rw [e]
+        simp [inner_add_right]
+      map_smul' := fun a T => by
+        have e : (a • T).toCLM = a • T.toCLM := TraceClassOp.toCLM_smul a T
+        rw [e]
+        simp [inner_smul_right] }
+    (‖v‖ * ‖v‖) fun T => by
+      calc ‖inner ℂ v (T.toCLM v)‖ ≤ ‖v‖ * ‖T.toCLM v‖ := norm_inner_le_norm _ _
+        _ ≤ ‖v‖ * (‖T.toCLM‖ * ‖v‖) := by
+            gcongr
+            exact T.toCLM.le_opNorm v
+        _ ≤ ‖v‖ * (‖T‖ * ‖v‖) := by
+            gcongr
+            exact TraceClassOp.norm_toCLM_le T
+        _ = ‖v‖ * ‖v‖ * ‖T‖ := by ring
+
+@[simp] lemma innerTC_apply (v : H) (T : TraceClassOp H) :
+    innerTC v T = inner ℂ v (T.toCLM v) := rfl
 
 /-! ### Rank-one operators with an arbitrary bra vector -/
 
