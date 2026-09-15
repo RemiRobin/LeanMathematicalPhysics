@@ -13,6 +13,8 @@ import MathematicalPhysics.OperatorSemigroup.Hilbert
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
 import MathematicalPhysics.TraceClass.Polar
+import MathematicalPhysics.TraceClass.Trace
+import MathematicalPhysics.TraceClass.Banach
 import MathematicalPhysics.Weighted.Basic
 import MathematicalPhysics.Weighted.CompactEmbedding
 import MathematicalPhysics.Bosonic.Fock
