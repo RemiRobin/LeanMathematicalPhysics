@@ -33,6 +33,7 @@ import MathematicalPhysics.Bosonic.Moments
 import MathematicalPhysics.Bosonic.Sobolev
 import MathematicalPhysics.Bosonic.Embed
 import MathematicalPhysics.Bosonic.Density
+import MathematicalPhysics.Bosonic.Drift
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
