@@ -29,12 +29,13 @@ affected.
 `LinearPMap.IsClosed` is therefore a hypothesis below.
 
 This is not to say the paper's statement is unsalvageable as printed.  A densely defined
-quasi-dissipative operator is closable, its closure is again quasi-dissipative, and adjoints are
-insensitive to closure, so the version concluding that `A.closure` generates the semigroup holds
-with no closedness hypothesis at all.  That form is not proved here only because the closability
-lemma is not yet available (see the `IsClosable` hypotheses in
-`MathematicalPhysics.OperatorSemigroup.Laplace`); with it, the statement below specialises to the
-paper's.
+quasi-dissipative operator is closable (`LinearPMap.IsQuasiDissipative.isClosable`) and its
+closure is again quasi-dissipative (`LinearPMap.IsQuasiDissipative.closure`), so the version
+concluding that `A.closure` generates the semigroup should hold with no closedness hypothesis at
+all.  The one ingredient still missing for it is `A.closure† = A†` — true because the adjoint's
+graph is the orthogonal complement of the flipped graph, and orthogonal complements do not see
+the difference between a set and its closure, but neither Mathlib nor this file has it yet.  With
+that lemma, the statement below would specialise to the paper's.
 -/
 
 open Filter Topology Set

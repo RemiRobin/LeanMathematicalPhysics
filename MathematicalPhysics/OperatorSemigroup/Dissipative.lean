@@ -5,6 +5,7 @@ Authors: Rémi Robin
 -/
 import MathematicalPhysics.OperatorSemigroup.Integral
 import Mathlib.Analysis.InnerProductSpace.LinearPMap
+import Mathlib.Topology.Algebra.Module.LinearPMap
 
 /-!
 # Quasi-dissipative operators, Hille–Yosida and Lumer–Phillips
@@ -247,6 +248,119 @@ generators are always closed (`C0Semigroup.isClosed_generator`). -/
 
 end Blueprint
 
+/-! ### Quasi-dissipative operators are closable -/
+
+namespace LinearPMap
+
+section Closable
+
+variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+  [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E]
+
+/-- **A densely defined quasi-dissipative operator is closable** (Engel–Nagel Prop. II.3.14(iv),
+Pazy Thm. 1.4.5(c)).
+
+This is what lets `lumer_phillips` and `IsQuasiDissipative.closure` be stated without a
+closability hypothesis: the theory supplies one for free, and asking a user to prove it would be
+asking for work that is not theirs to do.
+
+The argument is the classical one.  If `xₙ → 0` in the domain with `A xₙ → y`, then for any `z`
+in the domain and any `lam > 0`, quasi-dissipativity applied to `xₙ + lam⁻¹ z` gives, in the
+limit,
+
+`‖z‖ ≤ ‖(1 + ω/lam) z - y - lam⁻¹ A z‖ ≤ ‖z - y‖ + (|ω| ‖z‖ + ‖A z‖)/lam`.
+
+Letting `lam → ∞` leaves `‖z‖ ≤ ‖z - y‖` on the domain, hence on all of `E` by density and
+continuity; taking `z = y` forces `y = 0`.  So the closure of the graph has no nonzero element
+over `0`, which is exactly what it takes to be a graph. -/
+theorem IsQuasiDissipative.isClosable {A : E →ₗ.[𝕜] E} {ω : ℝ}
+    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω) : A.IsClosable := by
+  refine ⟨A.graph.topologicalClosure.toLinearPMap,
+    (Submodule.toLinearPMap_graph_eq _ ?_).symm⟩
+  rintro ⟨x, y⟩ hmem (hx : x = 0)
+  subst hx
+  change y = 0
+  have hmem' : ((0 : E), y) ∈ _root_.closure (A.graph : Set (E × E)) := hmem
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem'
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (0 : E)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 y) := (continuous_snd.tendsto _).comp hlim
+  -- For every `z` in the domain and every `lam > 0`, a bound with an `O(1/lam)` error.
+  have main : ∀ (z : A.domain) (lam : ℝ), 0 < lam →
+      ‖(z : E)‖ ≤ ‖((lam + ω) * lam⁻¹) • (z : E) - y - lam⁻¹ • A z‖ := by
+    intro z lam hlam
+    set t : ℝ := lam⁻¹ with ht
+    have hstep : ∀ n, lam * ‖(p n).1 + t • (z : E)‖
+        ≤ ‖(lam + ω) • ((p n).1 + t • (z : E)) - ((p n).2 + t • A z)‖ := by
+      intro n
+      obtain ⟨v, hv1, hv2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+      have e1 : (v : E) = (p n).1 := hv1
+      have e2 : A v = (p n).2 := hv2
+      have hw := hA lam hlam (v + (t : 𝕜) • z)
+      have ec : ((v + (t : 𝕜) • z : A.domain) : E) = (p n).1 + t • (z : E) := by
+        rw [Submodule.coe_add, Submodule.coe_smul, e1, ← RCLike.real_smul_eq_coe_smul]
+      have ea : A (v + (t : 𝕜) • z) = (p n).2 + t • A z := by
+        rw [A.map_add, A.map_smul, e2, ← RCLike.real_smul_eq_coe_smul]
+      rw [ec, ea] at hw
+      exact hw
+    have hL : Tendsto (fun n => lam * ‖(p n).1 + t • (z : E)‖) atTop
+        (𝓝 (lam * ‖(0 : E) + t • (z : E)‖)) :=
+      (hfst.add tendsto_const_nhds).norm.const_mul lam
+    have hR : Tendsto (fun n => ‖(lam + ω) • ((p n).1 + t • (z : E)) - ((p n).2 + t • A z)‖)
+        atTop (𝓝 ‖(lam + ω) • ((0 : E) + t • (z : E)) - (y + t • A z)‖) :=
+      (((hfst.add tendsto_const_nhds).const_smul (lam + ω)).sub
+        (hsnd.add tendsto_const_nhds)).norm
+    have hlim' := le_of_tendsto_of_tendsto' hL hR hstep
+    have hnorm : lam * ‖(0 : E) + t • (z : E)‖ = ‖(z : E)‖ := by
+      rw [zero_add, norm_smul, Real.norm_eq_abs, ht, abs_of_pos (inv_pos.mpr hlam),
+        ← mul_assoc, mul_inv_cancel₀ hlam.ne', one_mul]
+    have hrw : (lam + ω) • ((0 : E) + t • (z : E)) - (y + t • A z)
+        = ((lam + ω) * t) • (z : E) - y - t • A z := by
+      rw [zero_add, smul_smul]; abel
+    rwa [hnorm, hrw] at hlim'
+  -- Let `lam → ∞`: the error terms vanish and `‖z‖ ≤ ‖z - y‖`.
+  have key : ∀ z : A.domain, ‖(z : E)‖ ≤ ‖(z : E) - y‖ := by
+    intro z
+    refine le_of_forall_pos_le_add fun ε hε => ?_
+    obtain ⟨lam, hlam, hbig⟩ : ∃ lam : ℝ, 0 < lam ∧ (|ω| * ‖(z : E)‖ + ‖A z‖) / lam ≤ ε := by
+      refine ⟨max 1 ((|ω| * ‖(z : E)‖ + ‖A z‖) / ε), lt_of_lt_of_le zero_lt_one (le_max_left _ _),
+        ?_⟩
+      rw [div_le_iff₀ (lt_of_lt_of_le zero_lt_one (le_max_left _ _))]
+      calc |ω| * ‖(z : E)‖ + ‖A z‖ = (|ω| * ‖(z : E)‖ + ‖A z‖) / ε * ε := by
+            field_simp
+        _ ≤ max 1 ((|ω| * ‖(z : E)‖ + ‖A z‖) / ε) * ε := by
+            gcongr; exact le_max_right _ _
+        _ = ε * max 1 ((|ω| * ‖(z : E)‖ + ‖A z‖) / ε) := by ring
+    refine (main z lam hlam).trans ?_
+    have hsplit : ((lam + ω) * lam⁻¹) • (z : E) - y - lam⁻¹ • A z
+        = ((z : E) - y) + ((ω * lam⁻¹) • (z : E) - lam⁻¹ • A z) := by
+      have h : (lam + ω) * lam⁻¹ = 1 + ω * lam⁻¹ := by field_simp
+      rw [h, add_smul, one_smul]; abel
+    have herr : ‖(ω * lam⁻¹) • (z : E) - lam⁻¹ • A z‖
+        ≤ (|ω| * ‖(z : E)‖ + ‖A z‖) / lam := by
+      refine (norm_sub_le _ _).trans ?_
+      rw [norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs]
+      have h1 : |lam⁻¹| = lam⁻¹ := abs_of_pos (inv_pos.mpr hlam)
+      have h2 : |ω * lam⁻¹| = |ω| * lam⁻¹ := by rw [abs_mul, h1]
+      rw [h1, h2, div_eq_mul_inv]
+      exact le_of_eq (by ring)
+    calc ‖((lam + ω) * lam⁻¹) • (z : E) - y - lam⁻¹ • A z‖
+        = ‖((z : E) - y) + ((ω * lam⁻¹) • (z : E) - lam⁻¹ • A z)‖ := by rw [hsplit]
+      _ ≤ ‖(z : E) - y‖ + ‖(ω * lam⁻¹) • (z : E) - lam⁻¹ • A z‖ := norm_add_le _ _
+      _ ≤ ‖(z : E) - y‖ + ε := by linarith [herr, hbig]
+  -- Density upgrades this to all of `E`; taking `z = y` forces `y = 0`.
+  have hclosed : _root_.IsClosed {z : E | ‖z‖ ≤ ‖z - y‖} :=
+    isClosed_le continuous_norm ((continuous_id.sub continuous_const).norm)
+  have hsub : (A.domain : Set E) ⊆ {z : E | ‖z‖ ≤ ‖z - y‖} := fun z hz => key ⟨z, hz⟩
+  have hall := hclosed.closure_subset_iff.mpr hsub
+  rw [hdense.closure_eq] at hall
+  have := hall (Set.mem_univ y)
+  simp only [Set.mem_ofPred_eq, sub_self, norm_zero] at this
+  exact norm_le_zero_iff.mp this
+
+end Closable
+
+end LinearPMap
+
 /-! ### The Hilbert-space criterion -/
 
 section Hilbert
@@ -306,6 +420,7 @@ theorem LinearPMap.isQuasiDissipative_iff_re_inner_le {A : E →ₗ.[𝕜] E} {�
         rw [inner_sub_left, hsub, RCLike.real_smul_eq_coe_smul (K := 𝕜), inner_smul_left,
           RCLike.conj_ofReal, RCLike.re_ofReal_mul, inner_self_eq_norm_sq]
       nlinarith [h x, hcs, hexp, hvpos]
+
 
 /- **Proposition 2.8** — the Hilbert-space generation criterion — is proved in
 `MathematicalPhysics.OperatorSemigroup.Hilbert`.  It cannot be stated here: its proof needs

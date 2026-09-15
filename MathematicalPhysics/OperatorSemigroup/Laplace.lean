@@ -572,8 +572,11 @@ omit [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
 
 The defining inequality `lam ‖x‖ ≤ ‖(lam + ω) x - A x‖` is a closed condition on the graph, so
 it holds for every limit of graph points — which is exactly what the closure consists of. -/
-theorem IsQuasiDissipative.closure {A : E →ₗ.[𝕜] E} {ω : ℝ} (hA : A.IsQuasiDissipative ω)
-    (hcl : A.IsClosable) : A.closure.IsQuasiDissipative ω := by
+theorem IsQuasiDissipative.closure {A : E →ₗ.[𝕜] E} {ω : ℝ} (hA : A.IsQuasiDissipative ω) :
+    A.closure.IsQuasiDissipative ω := by
+  by_cases hcl : A.IsClosable
+  swap
+  · rw [LinearPMap.closure_def' hcl]; exact hA
   intro lam hlam u
   have h1 : ((u : E), A.closure u) ∈ A.closure.graph :=
     (LinearPMap.mem_graph_iff _).mpr ⟨u, rfl, rfl⟩
@@ -660,9 +663,10 @@ bosonic application: the conclusion is about the closure `A.closure` rather than
 (generators are always closed, and the GKSL generators are only defined on a core), and only
 *density* of the range is required, not surjectivity. -/
 theorem lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
-    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω) (hcl : A.IsClosable) :
+    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω) :
     (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A.closure) ↔
       ∃ lam : ℝ, 0 < lam ∧ Dense (A.quasiRange ω lam) := by
+  have hcl : A.IsClosable := LinearPMap.IsQuasiDissipative.isClosable hdense hA
   have hle : A ≤ A.closure := A.le_closure
   constructor
   · -- `(1 + ω) - A.closure` is onto, and its range is approximated by the range of `(1 + ω) - A`.
@@ -699,7 +703,8 @@ theorem lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
       change (lam + ω) • (u : E) - A.closure ⟨(u : E), hle.1 u.2⟩ = z
       rw [← hle.2 (x := u) (y := ⟨(u : E), hle.1 u.2⟩) rfl]
       exact hu
-    exact LinearPMap.exists_c0Semigroup_of_dense_quasiRange (hA.closure hcl)
+    exact LinearPMap.exists_c0Semigroup_of_dense_quasiRange
+      (LinearPMap.IsQuasiDissipative.closure hA)
       hcl.closure_isClosed (hdense.mono hdomsub) hlam (hr.mono hsub)
 
 end LinearPMap

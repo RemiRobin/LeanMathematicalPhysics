@@ -44,6 +44,12 @@ the one place the negative-time junk leaks into a published statement.  *Suggest
 `C0Semigroup` becomes extensional on `[0, ∞)`, then prove `T = S`.  `limFun` already truncates,
 and `ofBounded` would only need `exp (max t 0 • B)`.  Also add an `ext` lemma either way.
 
+**N2 — FIXED (2026-09-15).** `LinearPMap.IsQuasiDissipative.isClosable` is now proved in
+`Dissipative.lean`, and both hypotheses are gone: `lumer_phillips` derives closability from
+density, and `IsQuasiDissipative.closure` drops it outright (when `A` is not closable
+`A.closure = A` by `LinearPMap.closure_def'`, so the conclusion is the hypothesis).  Original
+finding below.
+
 **N2. `lumer_phillips` and `IsQuasiDissipative.closure` assume `A.IsClosable`, which the
 textbooks derive.**  `Laplace.lean:648–651` and `Laplace.lean:567–568`.  EN Prop. II.3.14(iv)
 and P Thm 1.4.5(c): a densely defined dissipative operator is automatically closable, and its
