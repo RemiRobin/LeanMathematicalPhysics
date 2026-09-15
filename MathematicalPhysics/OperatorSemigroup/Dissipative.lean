@@ -298,15 +298,9 @@ theorem LinearPMap.isQuasiDissipative_iff_re_inner_le {A : E →ₗ.[𝕜] E} {�
           RCLike.conj_ofReal, RCLike.re_ofReal_mul, inner_self_eq_norm_sq]
       nlinarith [h x, hcs, hexp, hvpos]
 
-/-- **Proposition 2.8.**  On a Hilbert space, if a densely defined `A` and its adjoint `A†`
-are both `ω`-quasi dissipative, then `A` generates an `ω`-quasi contraction `C₀`-semigroup.
-
-This is the workhorse: it is what shows that `G = -iH - ½ ∑ Lⱼ†Lⱼ` (regularised) generates a
-semigroup on the Fock space, which is step 1 of the bosonic generation theorem. -/
-theorem LinearPMap.generates_of_adjoint_quasiDissipative {A : E →ₗ.[𝕜] E} {ω : ℝ}
-    (hdense : Dense (A.domain : Set E)) (hA : A.IsQuasiDissipative ω)
-    (hadj : (A.adjoint).IsQuasiDissipative ω) :
-    ∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A :=
-  sorry
+/- **Proposition 2.8** — the Hilbert-space generation criterion — is proved in
+`MathematicalPhysics.OperatorSemigroup.Hilbert`.  It cannot be stated here: its proof needs
+Lumer–Phillips, which is built downstream.  Note that the statement there carries an extra
+`IsClosed` hypothesis; without it the proposition is false, and the file explains why. -/
 
 end Hilbert
