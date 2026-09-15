@@ -361,12 +361,6 @@ theorem tendsto_traceNorm_sub_sandwich_basisProj (T : TraceClassOp H) :
 
 /-! ### The span of the matrix units is dense -/
 
-/-- The matrix unit `|eₘ⟩⟨eₙ|`, as an element of `𝓢¹(H)`. -/
-noncomputable def rankOneTC (m n : ℕ) : TraceClassOp H :=
-  TraceClassOp.mk (rankOne (b n) (b m)) (isTraceClass_rankOne (b.orthonormal.1 n) (b m))
-
-@[simp] theorem toCLM_rankOneTC (m n : ℕ) : (rankOneTC b m n).toCLM = rankOne (b n) (b m) := rfl
-
 omit [CompleteSpace H] in
 /-- **`Q_M X Q_M = ∑_{m,n ≤ M} ⟪eₘ, X eₙ⟫ |eₘ⟩⟨eₙ|`**: the truncation of `X` is a finite
 combination of matrix units.  This is where `Q_M X Q_M` being finite rank *with range and

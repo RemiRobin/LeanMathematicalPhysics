@@ -372,3 +372,13 @@ noncomputable instance : CompleteSpace (TraceClassOp H) := by
     _ < ε := by linarith
 
 end TraceClassOp
+
+/-- The **matrix unit** `|bₘ⟩⟨bₙ|` of a Hilbert basis, as an element of `𝓢¹(H)`.  These span a
+dense subspace of the trace class (`dense_span_rankOneTC`, in
+`MathematicalPhysics.TraceClass.Approx`), which is how every density hypothesis about the trace
+class in this development is discharged. -/
+noncomputable def rankOneTC {ι : Type*} (b : HilbertBasis ι ℂ H) (m n : ι) : TraceClassOp H :=
+  TraceClassOp.mk (rankOne (b n) (b m)) (isTraceClass_rankOne (b.orthonormal.1 n) (b m))
+
+@[simp] theorem toCLM_rankOneTC {ι : Type*} (b : HilbertBasis ι ℂ H) (m n : ι) :
+    (rankOneTC b m n).toCLM = rankOne (b n) (b m) := rfl
