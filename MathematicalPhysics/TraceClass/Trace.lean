@@ -550,3 +550,39 @@ theorem trace_mul_comm {A : H →L[ℂ] H} (hA : IsTraceClass A) (B : H →L[ℂ
     _ = trace (Y * (B * X)) := by rw [mul_assoc]
     _ = trace ((B * X) * Y) := trace_mul_comm_of_isHilbertSchmidt hYhs (hXhs.mul_left B)
     _ = trace (B * A) := by rw [hfac, mul_assoc]
+
+/-! ### Finite sums and differences -/
+
+/-- A finite sum of trace-class operators is trace class. -/
+theorem isTraceClass_finsetSum {ι : Type*} (s : Finset ι) {f : ι → H →L[ℂ] H}
+    (h : ∀ i ∈ s, IsTraceClass (f i)) : IsTraceClass (∑ i ∈ s, f i) := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp
+  | insert a s ha ih =>
+      rw [Finset.sum_insert ha]
+      refine ne_top_of_le_ne_top ?_ (traceNorm_add_le _ _)
+      exact ENNReal.add_ne_top.mpr ⟨h a (Finset.mem_insert_self a s),
+        ih fun i hi => h i (Finset.mem_insert_of_mem hi)⟩
+
+/-- The trace is additive on finite sums of trace-class operators. -/
+theorem trace_finsetSum {ι : Type*} (s : Finset ι) {f : ι → H →L[ℂ] H}
+    (h : ∀ i ∈ s, IsTraceClass (f i)) : trace (∑ i ∈ s, f i) = ∑ i ∈ s, trace (f i) := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp
+  | insert a s ha ih =>
+      rw [Finset.sum_insert ha, Finset.sum_insert ha,
+        trace_add (h a (Finset.mem_insert_self a s))
+          (isTraceClass_finsetSum s fun i hi => h i (Finset.mem_insert_of_mem hi)),
+        ih fun i hi => h i (Finset.mem_insert_of_mem hi)]
+
+/-- The trace is additive on differences of trace-class operators. -/
+theorem trace_sub' {S T : H →L[ℂ] H} (hS : IsTraceClass S) (hT : IsTraceClass T) :
+    trace (S - T) = trace S - trace T := by
+  have hsmul : IsTraceClass ((-1 : ℂ) • T) := by
+    rw [IsTraceClass, traceNorm_smul]
+    exact ENNReal.mul_ne_top ENNReal.coe_ne_top hT
+  have h : S - T = S + (-1 : ℂ) • T := by module
+  rw [h, trace_add hS hsmul, trace_smul]
+  ring

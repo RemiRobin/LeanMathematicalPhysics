@@ -154,6 +154,16 @@ theorem traceNorm_neg (T : H →L[ℂ] H) : traceNorm (-T) = traceNorm T := by
 @[simp] theorem traceNorm_zero : traceNorm (0 : H →L[ℂ] H) = 0 := by
   rw [traceNorm, CFC.abs_zero, posTrace_zero]
 
+/-- The trace norm is subadditive on finite sums. -/
+theorem traceNorm_finsetSum_le {ι : Type*} (s : Finset ι) (f : ι → H →L[ℂ] H) :
+    traceNorm (∑ i ∈ s, f i) ≤ ∑ i ∈ s, traceNorm (f i) := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp
+  | insert a s ha ih =>
+      rw [Finset.sum_insert ha, Finset.sum_insert ha]
+      exact (traceNorm_add_le _ _).trans (by gcongr)
+
 /-- **The trace-class operators form a submodule of `H →L[ℂ] H`** (A3): closed under addition
 by the triangle inequality, under scalars by homogeneity. -/
 def traceClass (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H] :
