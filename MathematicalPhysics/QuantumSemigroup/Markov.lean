@@ -5,6 +5,7 @@ Authors: Rémi Robin
 -/
 import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.OperatorSemigroup.Bounded
+import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 
 /-!
 # Quantum Markov semigroups
@@ -34,6 +35,7 @@ The `C0Semigroup` structure is inherited through `extends`, and a `FunLike` inst
   density operator.**  This is the physical content of the definition.
 * `QuantumMarkovSemigroup.continuousOn_apply` — the orbit `t ↦ P t ρ` of a state is
   continuous on `[0, ∞)`, so the evolution really is a trajectory in the state space.
+* `QuantumMarkovSemigroup.trivial` — a witness that the definition is not vacuous.
 -/
 
 open Filter Topology
@@ -62,6 +64,20 @@ noncomputable instance :
 variable (P : QuantumMarkovSemigroup H)
 
 @[simp] theorem coe_toC0Semigroup : ⇑P.toC0Semigroup = ⇑P := rfl
+
+/-- **The trivial quantum Markov semigroup**, `P t = 1`: a closed system with zero
+Hamiltonian, and a witness that the definition above is not vacuous. -/
+noncomputable def trivial (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] : QuantumMarkovSemigroup H where
+  toC0Semigroup := C0Semigroup.ofBounded 0
+  isPositivityPreserving' t _ := by
+    simpa using IsPositivityPreserving.one (H := H)
+  isTracePreserving' t _ := by
+    simpa using IsTracePreserving.one (H := H)
+
+@[simp] theorem trivial_apply (t : ℝ) (T : TraceClassOp H) : trivial H t T = T := by
+  change (C0Semigroup.ofBounded 0) t T = T
+  simp
 
 /-! ### The two structural properties -/
 
