@@ -139,10 +139,6 @@ theorem sandwich_sub_right (V R R' : H →L[ℂ] H) :
     sandwich V (R - R') = sandwich V R - sandwich V R' :=
   ContinuousLinearMap.ext fun x => toCLM_injective <| by simp [mul_sub]
 
-/-- `toCLM` is `ℝ`-linear too, the `ℝ`-action being the restriction of the `ℂ`-action. -/
-theorem toCLM_real_smul (c : ℝ) (T : TraceClassOp H) : (c • T).toCLM = c • T.toCLM := by
-  rw [RCLike.real_smul_eq_coe_smul (K := ℂ) c T,
-    RCLike.real_smul_eq_coe_smul (K := ℂ) c T.toCLM, toCLM_smul]
 
 theorem sandwich_smul_left (c : ℝ) (V R : H →L[ℂ] H) :
     sandwich (c • V) R = c • sandwich V R := by
