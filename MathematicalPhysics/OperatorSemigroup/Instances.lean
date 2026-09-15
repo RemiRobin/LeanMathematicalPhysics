@@ -7,21 +7,26 @@ import Mathlib.Analysis.Normed.Algebra.Exponential
 import Mathlib.Analysis.RCLike.Basic
 
 /-!
-# A missing instance: `E →L[𝕜] E` is a normed `ℝ`-algebra
+# `E →L[𝕜] E` is a normed `ℝ`-algebra, uniformly in `RCLike 𝕜`
 
-Mathlib gives the operator algebra `E →L[𝕜] E` an `Algebra ℝ` structure
-(`ContinuousLinearMap.algebra`, via the `ℝ`-module structure on `E`) and a `NormedSpace ℝ`
-structure, but never combines them into a `NormedAlgebra ℝ` instance.
+Mathlib supplies `NormedAlgebra ℝ (E →L[𝕜] E)` for each *concrete* scalar field — through
+`NormedAlgebra.complexToReal` when `𝕜 = ℂ`, and `ContinuousLinearMap.toNormedAlgebra` when
+`𝕜 = ℝ`.  What it does not supply is an instance that fires for an **abstract** `[RCLike 𝕜]`,
+which is the setting this development works in; there, only `Algebra ℝ (E →L[𝕜] E)`
+(`ContinuousLinearMap.algebra`) and `NormedSpace ℝ (E →L[𝕜] E)` are available separately, and
+instance search does not combine them.
 
-That omission is load-bearing for semigroup theory.  Without it, none of
+The gap is load-bearing for semigroup theory.  Without the instance, none of
 `hasDerivAt_exp_smul_const` (with *real* time), `HasDerivAt.mul` for operator-valued paths, or
 `Commute.exp_right` applies to `E →L[𝕜] E`, and one is forced into awkward detours through
 `RCLike.ofRealCLM`.  With it, all three work directly.
 
 The instance is definitionally compatible with the `Module ℝ (E →L[𝕜] E)` already in scope —
-see `normedAlgebraReal_toModule` — so it introduces no diamond.
+see `normedAlgebraReal_toModule` — and, for `𝕜 = ℂ` and `𝕜 = ℝ`, with Mathlib's own instances,
+so it introduces no diamond.
 
-This file is a candidate for upstreaming to Mathlib on its own.
+Upstreaming this therefore means adding the `RCLike`-polymorphic instance, not a wholly missing
+one — a smaller contribution than it first appears.
 -/
 
 variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]

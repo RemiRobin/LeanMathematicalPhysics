@@ -11,9 +11,9 @@ import Mathlib.Analysis.InnerProductSpace.LinearPMap
 
 This file collects the definitions of the Hille–Yosida / Lumer–Phillips circle of ideas and
 the first, purely metric, consequences of quasi-dissipativity.  The two generation theorems
-themselves are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`, which sits at the
-top of the import graph; only `LinearPMap.generates_of_adjoint_quasiDissipative` is still a
-`sorry`.
+themselves are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`, and the Hilbert-space
+criterion in `MathematicalPhysics.OperatorSemigroup.Hilbert`; both sit above this file in the
+import graph.  Nothing here or downstream is `sorry`.
 
 The formulations follow Section 2.3 of Gondolf–Möbus–Rouzé, *Energy preserving evolutions
 over Bosonic systems* (Quantum **8**, 1551 (2024), arXiv:2307.13801), since that is the
@@ -33,7 +33,9 @@ useless here.
   quasi-dissipative operator with dense range has a uniquely solvable resolvent equation.
 * `LinearPMap.isQuasiDissipative_iff_re_inner_le` — the Hilbert-space form of Definition 2.6.
 * `LinearPMap.generates_of_adjoint_quasiDissipative` — Proposition 2.8, the Hilbert-space
-  criterion actually used to generate the bosonic semigroups (still `sorry`).
+  criterion actually used to generate the bosonic semigroups.  Proved in
+  `MathematicalPhysics.OperatorSemigroup.Hilbert`, with an extra `IsClosed` hypothesis that the
+  paper's statement omits and cannot do without.
 
 Theorems 2.5 (`LinearPMap.hille_yosida`) and 2.7 (`LinearPMap.lumer_phillips`), and
 `C0Semigroup.ext_of_generator_eq`, are in `MathematicalPhysics.OperatorSemigroup.Laplace`.

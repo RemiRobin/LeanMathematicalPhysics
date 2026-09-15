@@ -40,8 +40,9 @@ variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [Normed
 `lam - (A - ω)` has dense range for every `lam > 0`.
 
 This is exactly the hypothesis of the Lumer–Phillips theorem.  Requiring dense range for
-*every* `lam` rather than for one is a temporary convenience: `dense_quasiRange_of_dense_quasiRange`
-(still open) says one suffices. -/
+*every* `lam` rather than for one is a convenience only:
+`Neumann.isMQuasiDissipative_of_dense_quasiRange` discharges it from a single `lam`, so nothing
+is lost by assuming the stronger form here. -/
 structure IsMQuasiDissipative (ω : ℝ) (A : E →ₗ.[𝕜] E) : Prop where
   /-- `A` is `ω`-quasi dissipative. -/
   quasiDissipative : A.IsQuasiDissipative ω

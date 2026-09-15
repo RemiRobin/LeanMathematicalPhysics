@@ -540,7 +540,15 @@ theorem apply_eq_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S
   have hconst := constant_of_has_deriv_right_zero hcont hderiv t (Set.right_mem_Icc.mpr ht)
   simpa using hconst
 
-/-- **The generator determines the semigroup.** -/
+/-- **The generator determines the semigroup.**
+
+Note the shape of the conclusion: `T t = S t` for each `t ≥ 0`, *not* `T = S`.  The latter is
+not provable, and the obstruction is a modelling artefact rather than mathematics.  A
+`C0Semigroup` carries `toFun : ℝ → (E →L[𝕜] E)` defined on all of `ℝ`, but every axiom of the
+structure constrains it only on `[0, ∞)`; two semigroups may therefore agree everywhere that
+matters and still differ at negative times, where the values are pure junk.  Extensionality in
+the structure `T = S` would require a normalising axiom such as `toFun t = toFun 0` for `t < 0`,
+which the definition deliberately does not impose. -/
 theorem ext_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator) {t : ℝ}
     (ht : 0 ≤ t) : T t = S t := by
   have heq : Set.EqOn (T t) (S t) (T.genDomain : Set E) := by
@@ -589,7 +597,13 @@ theorem IsQuasiDissipative.closure {A : E →ₗ.[𝕜] E} {ω : ℝ} (hA : A.Is
 
 /-- **Theorem 2.5 (Hille–Yosida).**  `A` generates an `ω`-quasi contraction semigroup
 exactly when it is closed, densely defined, and for every `lam > ω` the operator `lam - A`
-is a bijection from the domain onto `E` whose inverse has norm at most `(lam - ω)⁻¹`. -/
+is a bijection from the domain onto `E` whose inverse has norm at most `(lam - ω)⁻¹`.
+
+This is the `M = 1` (quasi-contractive) form of the theorem: the semigroup it produces satisfies
+`‖T t‖ ≤ exp (ω * t)`, and correspondingly only the first power of the resolvent is controlled.
+The general Feller–Miyadera–Phillips statement, which allows `‖T t‖ ≤ M * exp (ω * t)` with
+`M > 1` at the price of bounding every power `‖(lam - A)⁻¹ ^ n‖ ≤ M * (lam - ω) ^ (-n)`, is not
+formalised here; `HasExpBound` in this file records the `M = 1` bound that is used throughout. -/
 theorem hille_yosida {A : E →ₗ.[𝕜] E} {ω : ℝ} :
     (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A) ↔
       A.IsClosed ∧ Dense (A.domain : Set E) ∧
