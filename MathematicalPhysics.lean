@@ -15,6 +15,7 @@ import MathematicalPhysics.TraceClass.Defs
 import MathematicalPhysics.TraceClass.Polar
 import MathematicalPhysics.TraceClass.Trace
 import MathematicalPhysics.TraceClass.Banach
+import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.QuantumSemigroup.Markov
 import MathematicalPhysics.QuantumSemigroup.GKSL
@@ -25,6 +26,7 @@ import MathematicalPhysics.Bosonic.Weight
 import MathematicalPhysics.Bosonic.FiniteRank
 import MathematicalPhysics.Bosonic.Lindblad
 import MathematicalPhysics.Bosonic.Moments
+import MathematicalPhysics.Bosonic.Sobolev
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number

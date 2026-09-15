@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
 import MathematicalPhysics.QuantumSemigroup.Markov
+import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 
 /-!
@@ -14,10 +15,11 @@ For a bounded Hamiltonian `Hm` and finitely many bounded jump operators `Lⱼ`, 
 
 `𝓛 x = -i [Hm, x] + ∑ⱼ (Lⱼ x Lⱼ⋆ - ½ {Lⱼ⋆ Lⱼ, x})`.
 
-Every term is of the form `x ↦ A x B` with `A`, `B` bounded, and the trace-class operators
-are a two-sided ideal with `‖A x B‖₁ ≤ ‖A‖ ‖B‖ ‖x‖₁` (`IsTraceClass.mul_left`/`mul_right`).
-So `𝓛` is a *bounded* operator on `𝓢¹(H)`, and `C0Semigroup.ofBounded` turns it into a
-`C₀`-semigroup `t ↦ exp (t 𝓛)` with no analytic work at all.
+Every term is of the form `x ↦ A x B` with `A`, `B` bounded — a `TraceClassOp.sandwich`, from
+`MathematicalPhysics.TraceClass.Sandwich` — and the trace class is a two-sided ideal with
+`‖A x B‖₁ ≤ ‖A‖ ‖B‖ ‖x‖₁`.  So `𝓛` is a *bounded* operator on `𝓢¹(H)`, and
+`C0Semigroup.ofBounded` turns it into a `C₀`-semigroup `t ↦ exp (t 𝓛)` with no analytic work
+at all.
 
 ## The trace identity
 
@@ -37,13 +39,11 @@ conditions, those being built into the type `TraceClassOp H`.
 
 ## Main definitions
 
-* `TraceClassOp.sandwich A B` — `x ↦ A x B`, as a bounded operator on `𝓢¹(H)`.
 * `gksl Hm L` — the GKSL superoperator, a bounded operator on `𝓢¹(H)`.
 * `gkslSemigroup Hm L` — the `C₀`-semigroup it generates.
 
 ## Main results
 
-* `TraceClassOp.norm_sandwich_le` — `‖A x B‖₁ ≤ ‖A‖ ‖B‖ ‖x‖₁`.
 * `trace_gksl_apply` — `tr (𝓛 x) = 0`.
 * `hasGeneratorAt_gkslSemigroup` — the generator of `gkslSemigroup Hm L` is `𝓛`, on all of
   `𝓢¹(H)`.
@@ -71,62 +71,6 @@ variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteS
 
 namespace TraceClassOp
 
-/-- `toCLM` commutes with finite sums, being additive. -/
-theorem toCLM_sum {ι : Type*} (s : Finset ι) (f : ι → TraceClassOp H) :
-    (∑ i ∈ s, f i).toCLM = ∑ i ∈ s, (f i).toCLM := by
-  classical
-  induction s using Finset.induction with
-  | empty => simp
-  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, toCLM_add, ih]
-
-/-! ### `x ↦ A x B` as a bounded operator on `𝓢¹(H)` -/
-
-/-- `‖A T B‖₁ ≤ ‖A‖ ‖B‖ ‖T‖₁`, the two-sided ideal bound, in `ℝ≥0∞`. -/
-theorem traceNorm_sandwich_le (A B T : H →L[ℂ] H) :
-    traceNorm (A * T * B) ≤ (‖A‖₊ : ℝ≥0∞) * (‖B‖₊ : ℝ≥0∞) * traceNorm T := by
-  calc traceNorm (A * T * B) ≤ traceNorm (A * T) * (‖B‖₊ : ℝ≥0∞) :=
-        traceNorm_mul_right_le _ _
-    _ ≤ ((‖A‖₊ : ℝ≥0∞) * traceNorm T) * (‖B‖₊ : ℝ≥0∞) := by
-        gcongr
-        exact traceNorm_mul_le A T
-    _ = (‖A‖₊ : ℝ≥0∞) * (‖B‖₊ : ℝ≥0∞) * traceNorm T := by ring
-
-/-- `T ↦ A T B` on the trace-class operators, as a linear map.  Well defined by the ideal
-property `IsTraceClass.mul_left`/`mul_right`. -/
-noncomputable def sandwichₗ (A B : H →L[ℂ] H) : TraceClassOp H →ₗ[ℂ] TraceClassOp H where
-  toFun T := mk (A * T.toCLM * B) ((T.isTraceClass.mul_left A).mul_right B)
-  map_add' S T := toCLM_injective (by simp [mul_add, add_mul])
-  map_smul' c T := toCLM_injective (by simp)
-
-/-- The ideal bound, read in the trace norm of `𝓢¹(H)`. -/
-theorem norm_sandwichₗ_le (A B : H →L[ℂ] H) (T : TraceClassOp H) :
-    ‖sandwichₗ A B T‖ ≤ ‖A‖ * ‖B‖ * ‖T‖ := by
-  change (traceNorm (A * T.toCLM * B)).toReal ≤ ‖A‖ * ‖B‖ * (traceNorm T.toCLM).toReal
-  have hfin : (‖A‖₊ : ℝ≥0∞) * (‖B‖₊ : ℝ≥0∞) * traceNorm T.toCLM ≠ ⊤ :=
-    ENNReal.mul_ne_top (ENNReal.mul_ne_top ENNReal.coe_ne_top ENNReal.coe_ne_top)
-      T.isTraceClass
-  have h := ENNReal.toReal_mono hfin (traceNorm_sandwich_le A B T.toCLM)
-  rwa [ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.coe_toReal, ENNReal.coe_toReal,
-    coe_nnnorm, coe_nnnorm] at h
-
-/-- **`T ↦ A T B` as a bounded operator on `𝓢¹(H)`**, of norm at most `‖A‖ ‖B‖`.  Every
-term of a GKSL generator with bounded coefficients is of this shape. -/
-noncomputable def sandwich (A B : H →L[ℂ] H) : TraceClassOp H →L[ℂ] TraceClassOp H :=
-  LinearMap.mkContinuous (sandwichₗ A B) (‖A‖ * ‖B‖) (norm_sandwichₗ_le A B)
-
-theorem sandwich_toCLM (A B : H →L[ℂ] H) (T : TraceClassOp H) :
-    (sandwich A B T).toCLM = A * T.toCLM * B := rfl
-
-theorem norm_sandwich_le (A B : H →L[ℂ] H) (T : TraceClassOp H) :
-    ‖sandwich A B T‖ ≤ ‖A‖ * ‖B‖ * ‖T‖ := norm_sandwichₗ_le A B T
-
-/-- **`tr (A T B) = tr (B A T)`.**  Cyclicity applied to the trace-class operator `A T` and
-the bounded operator `B`; this single identity is what makes `tr (𝓛 x) = 0` work. -/
-theorem trace_sandwich (A B : H →L[ℂ] H) (T : TraceClassOp H) :
-    trace ((sandwich A B T).toCLM) = trace (B * A * T.toCLM) := by
-  rw [sandwich_toCLM, mul_assoc B A T.toCLM]
-  exact trace_mul_comm (T.isTraceClass.mul_left A) B
-
 theorem traceCLM_sandwich (A B : H →L[ℂ] H) (T : TraceClassOp H) :
     traceCLM (sandwich A B T) = trace (B * A * T.toCLM) := trace_sandwich A B T
 
@@ -139,7 +83,7 @@ positivity. -/
 theorem isPositivityPreserving_sandwich_star (A : H →L[ℂ] H) :
     IsPositivityPreserving (sandwich A (star A)) := by
   intro T hT
-  rw [sandwich_toCLM, ContinuousLinearMap.nonneg_iff_isPositive]
+  rw [toCLM_sandwich, ContinuousLinearMap.nonneg_iff_isPositive]
   have h := ((ContinuousLinearMap.nonneg_iff_isPositive _).mp hT).conj_adjoint A
   simpa [ContinuousLinearMap.star_eq_adjoint, ← ContinuousLinearMap.mul_def, mul_assoc] using h
 
@@ -171,7 +115,7 @@ theorem gksl_toCLM {K : ℕ} (Hm : H →L[ℂ] H) (L : Fin K → (H →L[ℂ] H)
           - (2⁻¹ : ℂ) • (star (L j) * L j * T.toCLM)
           - (2⁻¹ : ℂ) • (T.toCLM * (star (L j) * L j))) := by
   simp only [gksl, add_apply, sub_apply, sum_apply, smul_apply, toCLM_add, toCLM_sub,
-    toCLM_smul, toCLM_sum, sandwich_toCLM, smul_mul_assoc, mul_smul_comm, mul_one, one_mul,
+    toCLM_smul, toCLM_sum, toCLM_sandwich, smul_mul_assoc, mul_smul_comm, mul_one, one_mul,
     mul_assoc]
 
 open TraceClassOp in
