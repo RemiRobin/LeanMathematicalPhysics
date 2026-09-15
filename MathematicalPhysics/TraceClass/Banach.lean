@@ -1,0 +1,300 @@
+/-
+Copyright (c) 2026 Rémi Robin. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Rémi Robin
+-/
+import MathematicalPhysics.TraceClass.Trace
+
+/-!
+# `𝓢¹(H)`: the trace-class operators as a Banach space
+
+The triangle inequality `traceNorm_add_le` and the homogeneity `traceNorm_smul` of `Trace.lean`
+say that the trace-class operators form a **submodule** of `H →L[ℂ] H` on which `‖·‖₁` is a
+norm.  This file bundles that submodule as a type `TraceClassOp H` carrying the trace norm,
+and proves it **complete**.
+
+## Two ingredients
+
+*`‖T‖ ≤ ‖T‖₁`* (`norm_le_traceNorm`).  Pairing `T` against the rank-one contraction
+`z ↦ ⟪y, z⟫ x` turns the trace bound `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁` into the single matrix
+element `‖⟪y, T x⟫‖ ≤ ‖T‖₁`, and `y = T x / ‖T x‖` then gives `‖T x‖ ≤ ‖T‖₁` for unit `x`.
+So a `‖·‖₁`-Cauchy sequence is `‖·‖`-Cauchy and has an operator-norm limit to aim at.
+
+*Lower semicontinuity of `‖·‖₁`* (`traceNorm_le_of_tendsto`).  By
+`traceNorm_eq_tsum_enorm_inner_polar` and `ENNReal.tsum_eq_iSup_sum`, `‖X‖₁` is the supremum
+over finite sets `F` of
+`∑_{i ∈ F} ‖⟪eᵢ, V X eᵢ⟫‖` with `V = (polar X)⋆` — a supremum of functions of `X` that are
+*continuous* for the operator norm, each bounded by `‖·‖₁` uniformly in `V`.  A supremum of
+continuous functions is lower semicontinuous, which is exactly the Fatou step completeness
+needs.
+
+## Main results
+
+* `norm_le_traceNorm` — `‖T‖ ≤ ‖T‖₁`.
+* `traceNorm_le_of_tendsto` — lower semicontinuity of the trace norm.
+* `traceClass` — the trace-class operators as a `Submodule ℂ (H →L[ℂ] H)` (A3).
+* `TraceClassOp` — the same, bundled as a type with its own norm; it is a
+  `NormedAddCommGroup`, a `NormedSpace ℂ`, and a `CompleteSpace`.
+-/
+
+open scoped InnerProductSpace NNReal ENNReal
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {ι : Type*}
+
+/-! ### The operator norm is dominated by the trace norm -/
+
+/-- The rank-one operator `z ↦ ⟪y, z⟫ x`, written `|x⟩⟨y|` in physics. -/
+noncomputable def rankOne (y x : H) : H →L[ℂ] H := (innerSL ℂ y).smulRight x
+
+omit [CompleteSpace H] in
+theorem rankOne_apply (y x z : H) : rankOne y x z = (inner ℂ y z : ℂ) • x := rfl
+
+omit [CompleteSpace H] in
+theorem norm_rankOne (y x : H) : ‖rankOne y x‖ = ‖y‖ * ‖x‖ := by
+  rw [rankOne, ContinuousLinearMap.norm_smulRight_apply, innerSL_apply_norm]
+
+omit [CompleteSpace H] in
+/-- Pairing a nonzero vector with its own normalisation returns its norm. -/
+private lemma norm_inner_normalize {v : H} (hv : v ≠ 0) :
+    ‖(inner ℂ ((‖v‖⁻¹ : ℝ) • v) v : ℂ)‖ = ‖v‖ := by
+  have hn : ‖v‖ ≠ 0 := norm_ne_zero_iff.mpr hv
+  rw [← Complex.coe_smul, inner_smul_left, norm_mul, RCLike.norm_conj,
+    inner_self_eq_norm_sq_to_K, norm_pow, RCLike.norm_ofReal, Complex.norm_real,
+    Real.norm_eq_abs, abs_of_nonneg (inv_nonneg.mpr (norm_nonneg v)),
+    abs_of_nonneg (norm_nonneg v)]
+  field_simp
+
+/-- **`tr (|x⟩⟨y| T) = ⟪y, T x⟫`**: contracting `T` against a rank-one operator extracts a
+single matrix element.  The diagonal terms are `⟪T⋆ y, eᵢ⟫ ⟪eᵢ, x⟫`, which Parseval sums to
+`⟪T⋆ y, x⟫ = ⟪y, T x⟫`. -/
+theorem hasSum_inner_rankOne_mul (T : H →L[ℂ] H) (y x : H) (b : HilbertBasis ι ℂ H) :
+    HasSum (fun i => (inner ℂ (b i) ((rankOne y x * T) (b i)) : ℂ)) (inner ℂ y (T x)) := by
+  have hterm : ∀ i, (inner ℂ (b i) ((rankOne y x * T) (b i)) : ℂ) =
+      inner ℂ (ContinuousLinearMap.adjoint T y) (b i) * inner ℂ (b i) x := by
+    intro i
+    rw [mul_apply_eq_comp, rankOne_apply, inner_smul_right,
+      ContinuousLinearMap.adjoint_inner_left, mul_comm]
+  have h := b.hasSum_inner_mul_inner (ContinuousLinearMap.adjoint T y) x
+  rw [ContinuousLinearMap.adjoint_inner_left] at h
+  simpa only [hterm] using h
+
+/-- **`‖⟪y, T x⟫‖ ≤ ‖T‖₁`** for unit vectors: the rank-one operator `|x⟩⟨y|` is a contraction,
+so the bound `∑ᵢ ‖⟪eᵢ, R T eᵢ⟫‖ ≤ ‖T‖₁` applies to it. -/
+theorem enorm_inner_apply_le_traceNorm (T : H →L[ℂ] H) {y x : H} (hy : ‖y‖ ≤ 1) (hx : ‖x‖ ≤ 1) :
+    (‖(inner ℂ y (T x) : ℂ)‖₊ : ℝ≥0∞) ≤ traceNorm T := by
+  obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+  have hV : ‖rankOne y x‖ ≤ 1 := by
+    rw [norm_rankOne]
+    simpa using mul_le_mul hy hx (norm_nonneg _) zero_le_one
+  rw [← (hasSum_inner_rankOne_mul T y x b).tsum_eq, ← enorm_eq_nnnorm]
+  refine le_trans enorm_tsum_le_tsum_enorm ?_
+  simpa only [enorm_eq_nnnorm] using tsum_enorm_inner_comp_le_traceNorm T hV b
+
+/-- **`‖T‖ ≤ ‖T‖₁`.**  Apply the rank-one bound with `y = T x / ‖T x‖`, which turns
+`‖⟪y, T x⟫‖` into `‖T x‖`. -/
+theorem norm_le_traceNorm (T : H →L[ℂ] H) : (‖T‖₊ : ℝ≥0∞) ≤ traceNorm T := by
+  rcases eq_or_ne (traceNorm T) ⊤ with htop | htop
+  · rw [htop]; exact le_top
+  have hbound : ‖T‖ ≤ (traceNorm T).toReal := by
+    refine ContinuousLinearMap.opNorm_le_of_unit_norm ENNReal.toReal_nonneg fun x hx => ?_
+    rcases eq_or_ne (T x) 0 with h0 | h0
+    · rw [h0, norm_zero]
+      exact ENNReal.toReal_nonneg
+    have hTx : ‖T x‖ ≠ 0 := norm_ne_zero_iff.mpr h0
+    have hynorm : ‖(‖T x‖⁻¹ : ℝ) • T x‖ = 1 := by
+      rw [norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ hTx]
+    have hinner : ‖(inner ℂ ((‖T x‖⁻¹ : ℝ) • T x) (T x) : ℂ)‖ = ‖T x‖ :=
+      norm_inner_normalize h0
+    have hle := enorm_inner_apply_le_traceNorm T (le_of_eq hynorm) (le_of_eq hx)
+    have := ENNReal.toReal_mono htop hle
+    simpa [hinner] using this
+  calc (‖T‖₊ : ℝ≥0∞) = ENNReal.ofReal ‖T‖ := by rw [← coe_nnnorm, ENNReal.ofReal_coe_nnreal]
+    _ ≤ ENNReal.ofReal (traceNorm T).toReal := ENNReal.ofReal_le_ofReal hbound
+    _ = traceNorm T := ENNReal.ofReal_toReal htop
+
+/-! ### Lower semicontinuity of the trace norm -/
+
+/-- **The trace norm is lower semicontinuous for the operator norm.**
+
+`‖X‖₁ = ⨆_F ∑_{i ∈ F} ‖⟪eᵢ, V X eᵢ⟫‖` with `V = (polar X)⋆` fixed, by
+`traceNorm_eq_tsum_enorm_inner_polar` and `ENNReal.tsum_eq_iSup_sum`.  Each finite partial sum
+is continuous in `X` and — this is the point — is bounded by `‖f n‖₁` for *every* `n`, because
+the bound `∑ᵢ ‖⟪eᵢ, V Y eᵢ⟫‖ ≤ ‖Y‖₁` holds for the *same* contraction `V` and every `Y`. -/
+theorem traceNorm_le_of_tendsto {f : ℕ → H →L[ℂ] H} {X : H →L[ℂ] H} {M : ℝ≥0∞}
+    (hf : Filter.Tendsto f Filter.atTop (nhds X))
+    (hM : ∀ᶠ n in Filter.atTop, traceNorm (f n) ≤ M) : traceNorm X ≤ M := by
+  obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+  set V := star (polar X) with hVdef
+  have hV : ‖V‖ ≤ 1 := norm_star_polar_le _
+  rw [traceNorm_eq_tsum_enorm_inner_polar X b, ← hVdef, ENNReal.tsum_eq_iSup_sum]
+  refine iSup_le fun s => ?_
+  have hpt : ∀ i, Filter.Tendsto
+      (fun n => (‖(inner ℂ (b i) ((V * f n) (b i)) : ℂ)‖₊ : ℝ≥0∞)) Filter.atTop
+      (nhds ((‖(inner ℂ (b i) ((V * X) (b i)) : ℂ)‖₊ : ℝ≥0∞))) := by
+    intro i
+    have h1 : Filter.Tendsto (fun n => V * f n) Filter.atTop (nhds (V * X)) :=
+      Filter.Tendsto.const_mul V hf
+    have h2 : Filter.Tendsto (fun n => (V * f n) (b i)) Filter.atTop (nhds ((V * X) (b i))) :=
+      ((ContinuousLinearMap.apply ℂ H (b i)).continuous.tendsto _).comp h1
+    exact ENNReal.tendsto_coe.mpr
+      ((continuous_nnnorm.tendsto _).comp (tendsto_const_nhds.inner h2))
+  refine le_of_tendsto (tendsto_finsetSum s fun i _ => hpt i) ?_
+  filter_upwards [hM] with n hn
+  exact (ENNReal.sum_le_tsum s).trans
+    ((tsum_enorm_inner_comp_le_traceNorm (f n) hV b).trans hn)
+
+/-! ### The submodule of trace-class operators -/
+
+/-- `‖-T‖₁ = ‖T‖₁`, since `|-T| = |T|`. -/
+theorem traceNorm_neg (T : H →L[ℂ] H) : traceNorm (-T) = traceNorm T := by
+  rw [traceNorm, traceNorm, CFC.abs_neg]
+
+@[simp] theorem traceNorm_zero : traceNorm (0 : H →L[ℂ] H) = 0 := by
+  rw [traceNorm, CFC.abs_zero, posTrace_zero]
+
+/-- **The trace-class operators form a submodule of `H →L[ℂ] H`** (A3): closed under addition
+by the triangle inequality, under scalars by homogeneity. -/
+def traceClass (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H] :
+    Submodule ℂ (H →L[ℂ] H) where
+  carrier := {T | IsTraceClass T}
+  add_mem' {S} {T} hS hT :=
+    ne_top_of_le_ne_top (ENNReal.add_ne_top.mpr ⟨hS, hT⟩) (traceNorm_add_le S T)
+  zero_mem' := isTraceClass_zero
+  smul_mem' c T hT := by
+    have : traceNorm (c • T) = (‖c‖₊ : ℝ≥0∞) * traceNorm T := traceNorm_smul c T
+    exact ne_of_lt (by rw [this]; exact ENNReal.mul_lt_top ENNReal.coe_lt_top (Ne.lt_top hT))
+
+theorem mem_traceClass {T : H →L[ℂ] H} : T ∈ traceClass H ↔ IsTraceClass T := Iff.rfl
+
+/-! ### The Banach space `𝓢¹(H)` -/
+
+/-- **The trace-class operators `𝓢¹(H)` as a normed space.**
+
+A type synonym for the submodule `traceClass H`, so that instance search finds the *trace*
+norm rather than the operator norm inherited from `H →L[ℂ] H`. -/
+def TraceClassOp (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H] :
+    Type _ := ↥(traceClass H)
+
+namespace TraceClassOp
+
+instance : AddCommGroup (TraceClassOp H) := inferInstanceAs (AddCommGroup (traceClass H))
+
+instance : Module ℂ (TraceClassOp H) := inferInstanceAs (Module ℂ (traceClass H))
+
+/-- The underlying bounded operator. -/
+def toCLM (T : TraceClassOp H) : H →L[ℂ] H := Subtype.val (show ↥(traceClass H) from T)
+
+/-- A trace-class operator, packaged as an element of `𝓢¹(H)`. -/
+def mk (T : H →L[ℂ] H) (hT : IsTraceClass T) : TraceClassOp H := (⟨T, hT⟩ : ↥(traceClass H))
+
+theorem isTraceClass (T : TraceClassOp H) : IsTraceClass T.toCLM :=
+  (show ↥(traceClass H) from T).2
+
+@[simp] theorem toCLM_mk (T : H →L[ℂ] H) (hT : IsTraceClass T) : (mk T hT).toCLM = T := rfl
+
+theorem toCLM_injective : Function.Injective (toCLM : TraceClassOp H → H →L[ℂ] H) :=
+  fun S T h => (Subtype.ext h : (show ↥(traceClass H) from S) = (show ↥(traceClass H) from T))
+
+@[simp] theorem toCLM_zero : (0 : TraceClassOp H).toCLM = 0 := rfl
+
+@[simp] theorem toCLM_add (S T : TraceClassOp H) : (S + T).toCLM = S.toCLM + T.toCLM := rfl
+
+@[simp] theorem toCLM_neg (T : TraceClassOp H) : (-T).toCLM = -T.toCLM := rfl
+
+@[simp] theorem toCLM_sub (S T : TraceClassOp H) : (S - T).toCLM = S.toCLM - T.toCLM := rfl
+
+@[simp] theorem toCLM_smul (c : ℂ) (T : TraceClassOp H) : (c • T).toCLM = c • T.toCLM := rfl
+
+/-- **`𝓢¹(H)` is a normed abelian group** for the trace norm.  Definiteness is
+`norm_le_traceNorm`: an operator of vanishing trace norm has vanishing operator norm. -/
+noncomputable instance : NormedAddCommGroup (TraceClassOp H) :=
+  AddGroupNorm.toNormedAddCommGroup
+    { toFun := fun T => (traceNorm T.toCLM).toReal
+      map_zero' := by simp
+      add_le' := fun S T => by
+        refine le_trans (ENNReal.toReal_mono ?_ (traceNorm_add_le S.toCLM T.toCLM)) ?_
+        · exact ENNReal.add_ne_top.mpr ⟨S.isTraceClass, T.isTraceClass⟩
+        · rw [ENNReal.toReal_add S.isTraceClass T.isTraceClass]
+      neg' := fun T => by rw [toCLM_neg, traceNorm_neg]
+      eq_zero_of_map_eq_zero' := fun T hT => by
+        have h0 : traceNorm T.toCLM = 0 :=
+          (ENNReal.toReal_eq_zero_iff _).mp hT |>.resolve_right T.isTraceClass
+        have : (‖T.toCLM‖₊ : ℝ≥0∞) = 0 := le_antisymm (h0 ▸ norm_le_traceNorm T.toCLM) bot_le
+        exact toCLM_injective (by simpa using this) }
+
+theorem norm_def (T : TraceClassOp H) : ‖T‖ = (traceNorm T.toCLM).toReal := rfl
+
+/-- The trace norm dominates the operator norm, in the bundled setting. -/
+theorem norm_toCLM_le (T : TraceClassOp H) : ‖T.toCLM‖ ≤ ‖T‖ := by
+  rw [norm_def]
+  have := ENNReal.toReal_mono T.isTraceClass (norm_le_traceNorm T.toCLM)
+  simpa using this
+
+noncomputable instance : NormedSpace ℂ (TraceClassOp H) where
+  norm_smul_le c T := by
+    rw [norm_def, norm_def, toCLM_smul, traceNorm_smul, ENNReal.toReal_mul]
+    simp
+
+/-- **`𝓢¹(H)` is complete.**
+
+A `‖·‖₁`-Cauchy sequence is `‖·‖`-Cauchy, so its operators converge to some `L` in
+`H →L[ℂ] H`.  Lower semicontinuity of `‖·‖₁` upgrades that: fixing `n` past the Cauchy
+threshold and letting `m → ∞` in `Tₙ - Tₘ → Tₙ - L` gives `‖Tₙ - L‖₁ ≤ ε`.  So `Tₙ - L` is
+trace class — hence so is `L` — and the convergence holds in the trace norm. -/
+noncomputable instance : CompleteSpace (TraceClassOp H) := by
+  refine Metric.complete_of_cauchySeq_tendsto fun u hu => ?_
+  -- Step 1: the underlying operators are Cauchy for the operator norm.
+  have hop : CauchySeq fun n => (u n).toCLM := by
+    rw [Metric.cauchySeq_iff] at hu ⊢
+    intro ε hε
+    obtain ⟨N, hN⟩ := hu ε hε
+    refine ⟨N, fun m hm n hn => ?_⟩
+    calc dist ((u m).toCLM) ((u n).toCLM) = ‖(u m).toCLM - (u n).toCLM‖ := dist_eq_norm _ _
+      _ = ‖(u m - u n).toCLM‖ := by rw [toCLM_sub]
+      _ ≤ ‖u m - u n‖ := norm_toCLM_le _
+      _ = dist (u m) (u n) := (dist_eq_norm _ _).symm
+      _ < ε := hN m hm n hn
+  obtain ⟨L, hL⟩ := cauchySeq_tendsto_of_complete hop
+  -- Step 2: the trace norm of the tail is small, by lower semicontinuity.
+  have tail : ∀ ε : ℝ, 0 < ε → ∃ N, ∀ n ≥ N,
+      traceNorm ((u n).toCLM - L) ≤ ENNReal.ofReal ε := by
+    intro ε hε
+    rw [Metric.cauchySeq_iff] at hu
+    obtain ⟨N, hN⟩ := hu ε hε
+    refine ⟨N, fun n hn => ?_⟩
+    have hconv : Filter.Tendsto (fun m => (u n).toCLM - (u m).toCLM) Filter.atTop
+        (nhds ((u n).toCLM - L)) := tendsto_const_nhds.sub hL
+    refine traceNorm_le_of_tendsto hconv ?_
+    filter_upwards [Filter.eventually_ge_atTop N] with m hm
+    have hlt : ‖u n - u m‖ < ε := by
+      rw [← dist_eq_norm]; exact hN n hn m hm
+    have hfin : traceNorm ((u n - u m).toCLM) ≠ ⊤ := (u n - u m).isTraceClass
+    rw [← toCLM_sub]
+    calc traceNorm ((u n - u m).toCLM)
+        = ENNReal.ofReal (traceNorm ((u n - u m).toCLM)).toReal :=
+          (ENNReal.ofReal_toReal hfin).symm
+      _ ≤ ENNReal.ofReal ε := ENNReal.ofReal_le_ofReal hlt.le
+  -- Step 3: `L` is trace class, and the convergence holds in `‖·‖₁`.
+  obtain ⟨N₀, hN₀⟩ := tail 1 one_pos
+  have hdiff : IsTraceClass ((u N₀).toCLM - L) :=
+    ne_top_of_le_ne_top ENNReal.ofReal_ne_top (hN₀ N₀ le_rfl)
+  have hLtc : IsTraceClass L := by
+    have hEq : L = (u N₀).toCLM + -((u N₀).toCLM - L) := by abel
+    rw [hEq]
+    refine ne_top_of_le_ne_top ?_ (traceNorm_add_le _ _)
+    rw [traceNorm_neg]
+    exact ENNReal.add_ne_top.mpr ⟨(u N₀).isTraceClass, hdiff⟩
+  refine ⟨mk L hLtc, ?_⟩
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  obtain ⟨N, hN⟩ := tail (ε / 2) (by positivity)
+  refine ⟨N, fun n hn => ?_⟩
+  have hsub : (u n - mk L hLtc).toCLM = (u n).toCLM - L := rfl
+  calc dist (u n) (mk L hLtc) = (traceNorm ((u n).toCLM - L)).toReal := by
+        rw [dist_eq_norm, norm_def, hsub]
+    _ ≤ (ENNReal.ofReal (ε / 2)).toReal := ENNReal.toReal_mono ENNReal.ofReal_ne_top (hN n hn)
+    _ = ε / 2 := ENNReal.toReal_ofReal (by positivity)
+    _ < ε := by linarith
+
+end TraceClassOp

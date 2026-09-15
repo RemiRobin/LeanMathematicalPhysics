@@ -42,8 +42,11 @@ and by the same "apply it twice" trick it gives basis independence.
 * `enorm_trace_mul_le` — `‖tr (V T)‖ ≤ ‖T‖₁` for `‖V‖ ≤ 1`.
 * `traceNorm_eq_iSup` — the **variational formula** (A2).
 * `traceNorm_add_le` — the **triangle inequality**, the reason A2 is worth having.
-* `traceNorm_smul`, `traceNorm_mul_le_of_norm_le_one` — homogeneity, and the ideal property
-  for a contraction acting on the left.
+* `traceNorm_smul`, `traceNorm_mul_le` — homogeneity, and `‖V T‖₁ ≤ ‖V‖ ‖T‖₁`, the ideal
+  property on the left (A4).
+* `trace_mul_comm` — **cyclicity** `tr (A B) = tr (B A)` for `A` trace class and `B` bounded
+  (A5).  It is `hsInner_eq_hsInner_adjoint` with the two bases equal, applied twice to the
+  factorisation `A = (U √|A|)(√|A|)`.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -289,6 +292,13 @@ theorem trace_of_nonneg {P : H →L[ℂ] H} (hP : 0 ≤ P) (hPtc : IsTraceClass 
   rw [trace_eq_tsum hPtc b, tsum_congr hre, hposTrace]
   exact (Complex.ofRealCLM.map_tsum hsum).symm
 
+/-- **A density operator has unit trace**, for the `ℂ`-valued trace.  This is the bridge
+between `IsDensityOperator` — stated with the `ℝ≥0∞`-valued `posTrace` — and the trace that
+the Lindblad equation is written with. -/
+theorem trace_of_isDensityOperator {ρ : H →L[ℂ] H} (h : IsDensityOperator ρ) : trace ρ = 1 := by
+  rw [trace_of_nonneg h.nonneg h.isTraceClass, h.trace_eq_one]
+  simp
+
 /-! ### The trace norm as a supremum -/
 
 /-- `‖T‖₁ = ∑ᵢ ‖⟪eᵢ, U⋆ T eᵢ⟫‖` where `U = polar T`: unfold `‖T‖₁ = tr |T|` and use
@@ -408,3 +418,88 @@ theorem traceNorm_smul (c : ℂ) (T : H →L[ℂ] H) :
     traceNorm (c • T) = (‖c‖₊ : ℝ≥0∞) * traceNorm T := by
   rw [traceNorm, traceNorm, CFC.abs_smul, posTrace_smul (norm_nonneg c) (CFC.abs_nonneg T),
     ← coe_nnnorm, ENNReal.ofReal_coe_nnreal]
+
+/-! ### The ideal property, and cyclicity of the trace -/
+
+/-- **`‖V T‖₁ ≤ ‖V‖ ‖T‖₁`** (A4, on the left).  Rescale `V` to a contraction and apply
+`traceNorm_mul_le_of_norm_le_one` together with the homogeneity of the trace norm. -/
+theorem traceNorm_mul_le (V T : H →L[ℂ] H) :
+    traceNorm (V * T) ≤ (‖V‖₊ : ℝ≥0∞) * traceNorm T := by
+  rcases eq_or_ne V 0 with rfl | hV
+  · simp [traceNorm, CFC.abs_zero]
+  have hVpos : (0 : ℝ) < ‖V‖ := norm_pos_iff.mpr hV
+  set W : H →L[ℂ] H := ((‖V‖⁻¹ : ℝ) : ℂ) • V with hW
+  have hWnorm : ‖W‖ ≤ 1 := by
+    rw [hW, norm_smul, Complex.norm_real, norm_inv, norm_norm, inv_mul_cancel₀ hVpos.ne']
+  have hVW : V * T = ((‖V‖ : ℝ) : ℂ) • (W * T) := by
+    rw [hW, smul_mul_assoc, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ hVpos.ne']
+    simp
+  rw [hVW, traceNorm_smul]
+  have hcoe : ‖(((‖V‖ : ℝ)) : ℂ)‖₊ = ‖V‖₊ := by
+    rw [← NNReal.coe_inj, coe_nnnorm, coe_nnnorm, Complex.norm_real, norm_norm]
+  rw [hcoe]
+  have hle := traceNorm_mul_le_of_norm_le_one hWnorm T
+  gcongr
+
+/-- Composing a Hilbert–Schmidt operator with a bounded one on the left keeps it
+Hilbert–Schmidt. -/
+theorem IsHilbertSchmidt.mul_left {A : H →L[ℂ] H} (hA : IsHilbertSchmidt A) (R : H →L[ℂ] H) :
+    IsHilbertSchmidt (R * A) := by
+  obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+  rw [IsHilbertSchmidt, hsNormSq_eq _ b] at hA ⊢
+  exact ne_top_of_le_ne_top (ENNReal.mul_ne_top (by simp) hA) (hsSum_mul_left_le_mul R A b)
+
+/-- Composing a Hilbert–Schmidt operator with a bounded one on the right keeps it
+Hilbert–Schmidt. -/
+theorem IsHilbertSchmidt.mul_right {A : H →L[ℂ] H} (hA : IsHilbertSchmidt A) (R : H →L[ℂ] H) :
+    IsHilbertSchmidt (A * R) := by
+  obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+  rw [IsHilbertSchmidt, hsNormSq_eq _ b] at hA ⊢
+  exact ne_top_of_le_ne_top (ENNReal.mul_ne_top (by simp) hA) (hsSum_mul_right_le_mul A R b)
+
+/-- `tr (P Q) = ⟪P⋆, Q⟫_HS`: moving `P` across the inner product turns the diagonal matrix
+elements of `P Q` into those of the Hilbert–Schmidt pairing.  No hypotheses: both sides are
+the same `tsum`. -/
+theorem trace_mul_eq_hsInner (P Q : H →L[ℂ] H) :
+    trace (P * Q) = hsInner (ContinuousLinearMap.adjoint P) Q (chosenBasis H) := by
+  rw [trace_def]
+  refine tsum_congr fun i => ?_
+  rw [mul_apply_eq_comp, ContinuousLinearMap.adjoint_inner_left]
+
+/-- **Cyclicity for Hilbert–Schmidt operators:** `tr (P Q) = tr (Q P)`.
+
+This is `hsInner_eq_hsInner_adjoint` with both bases equal: `⟪P⋆, Q⟫_HS = ⟪Q⋆, P⟫_HS`. -/
+theorem trace_mul_comm_of_isHilbertSchmidt {P Q : H →L[ℂ] H} (hP : IsHilbertSchmidt P)
+    (hQ : IsHilbertSchmidt Q) : trace (P * Q) = trace (Q * P) := by
+  rw [trace_mul_eq_hsInner, trace_mul_eq_hsInner]
+  have h := hsInner_eq_hsInner_adjoint hP.adjoint hQ (chosenBasis H) (chosenBasis H)
+  rwa [ContinuousLinearMap.adjoint_adjoint] at h
+
+/-- **Cyclicity of the trace** (A5): `tr (A B) = tr (B A)` for `A` trace class and `B`
+bounded.
+
+Split `A = X Y` with `X = U √|A|` and `Y = √|A|` both Hilbert–Schmidt.  Then `A B = X (Y B)`
+and `B A = (B X) Y`, and each of the four factors is Hilbert–Schmidt, so the Hilbert–Schmidt
+cyclicity applies twice and both traces collapse to `tr (Y B X)`. -/
+theorem trace_mul_comm {A : H →L[ℂ] H} (hA : IsTraceClass A) (B : H →L[ℂ] H) :
+    trace (A * B) = trace (B * A) := by
+  set X : H →L[ℂ] H := polar A * absSqrt A with hX
+  set Y : H →L[ℂ] H := absSqrt A with hY
+  have hfac : A = X * Y := by
+    rw [hX, hY, mul_assoc, absSqrt_mul_absSqrt, polar_mul_abs]
+  have hYhs : IsHilbertSchmidt Y := by
+    obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+    rw [IsHilbertSchmidt, hsNormSq_eq _ b, hY, hsSum_absSqrt A b]
+    exact hA
+  have hXhs : IsHilbertSchmidt X := by
+    obtain ⟨w, b, -⟩ := exists_hilbertBasis ℂ H
+    rw [IsHilbertSchmidt, hsNormSq_eq _ b, hX]
+    refine ne_top_of_le_ne_top ?_ (hsSum_mul_left_le (norm_polar_le A) b)
+    rw [hsSum_absSqrt A b]
+    exact hA
+  calc trace (A * B)
+      = trace (X * (Y * B)) := by rw [hfac, mul_assoc]
+    _ = trace ((Y * B) * X) := trace_mul_comm_of_isHilbertSchmidt hXhs (hYhs.mul_right B)
+    _ = trace (Y * (B * X)) := by rw [mul_assoc]
+    _ = trace ((B * X) * Y) := trace_mul_comm_of_isHilbertSchmidt hYhs (hXhs.mul_left B)
+    _ = trace (B * A) := by rw [hfac, mul_assoc]

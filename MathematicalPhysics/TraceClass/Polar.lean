@@ -438,3 +438,34 @@ theorem tsum_enorm_inner_le_traceNorm (T : H →L[ℂ] H) (b : HilbertBasis ι �
     ∑' i, (‖inner ℂ (b i) (T (b i))‖₊ : ℝ≥0∞) ≤ traceNorm T := by
   have hone : ‖(1 : H →L[ℂ] H)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
   simpa using tsum_enorm_inner_comp_le_traceNorm T hone b
+
+omit [CompleteSpace H] in
+/-- The homogeneous form of `hsSum_mul_left_le`: composing on the left with `R` multiplies the
+Hilbert–Schmidt sum by at most `‖R‖²`. -/
+theorem hsSum_mul_left_le_mul (R A : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
+    hsSum (R * A) b ≤ (‖R‖₊ : ℝ≥0∞) ^ 2 * hsSum A b := by
+  rw [hsSum, hsSum, ← ENNReal.tsum_mul_left]
+  refine ENNReal.tsum_le_tsum fun i => ?_
+  have hle : ‖(R * A) (b i)‖₊ ≤ ‖R‖₊ * ‖A (b i)‖₊ := by
+    rw [← NNReal.coe_le_coe]
+    push_cast
+    exact R.le_opNorm (A (b i))
+  -- `gcongr` squares `hle`, which it picks up from the context.
+  calc (‖(R * A) (b i)‖₊ : ℝ≥0∞) ^ 2 ≤ ((‖R‖₊ * ‖A (b i)‖₊ : ℝ≥0) : ℝ≥0∞) ^ 2 := by gcongr
+    _ = (‖R‖₊ : ℝ≥0∞) ^ 2 * (‖A (b i)‖₊ : ℝ≥0∞) ^ 2 := by push_cast; ring
+
+/-- The homogeneous form of `hsSum_mul_right_le`, again by passing to the adjoint. -/
+theorem hsSum_mul_right_le_mul (A R : H →L[ℂ] H) (b : HilbertBasis ι ℂ H) :
+    hsSum (A * R) b ≤ (‖R‖₊ : ℝ≥0∞) ^ 2 * hsSum A b := by
+  have hadj : ContinuousLinearMap.adjoint (A * R) =
+      ContinuousLinearMap.adjoint R * ContinuousLinearMap.adjoint A := by
+    rw [← ContinuousLinearMap.star_eq_adjoint, ← ContinuousLinearMap.star_eq_adjoint,
+      ← ContinuousLinearMap.star_eq_adjoint, star_mul]
+  have hRadj : ‖ContinuousLinearMap.adjoint R‖₊ = ‖R‖₊ := by
+    rw [← NNReal.coe_inj, coe_nnnorm, coe_nnnorm, ContinuousLinearMap.adjoint.norm_map]
+  calc hsSum (A * R) b
+      = hsSum (ContinuousLinearMap.adjoint (A * R)) b := (hsSum_adjoint _ b b).symm
+    _ = hsSum (ContinuousLinearMap.adjoint R * ContinuousLinearMap.adjoint A) b := by rw [hadj]
+    _ ≤ (‖ContinuousLinearMap.adjoint R‖₊ : ℝ≥0∞) ^ 2 *
+          hsSum (ContinuousLinearMap.adjoint A) b := hsSum_mul_left_le_mul _ _ b
+    _ = (‖R‖₊ : ℝ≥0∞) ^ 2 * hsSum A b := by rw [hRadj, hsSum_adjoint A b b]
