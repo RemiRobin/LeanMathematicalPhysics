@@ -213,7 +213,14 @@ namespace C0Semigroup
 variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
 
 /-- `T` is an `ω`-quasi contraction semigroup if `‖T t‖ ≤ exp (ω t)` for all `t ≥ 0`.
-For `ω ≤ 0` this is a contraction semigroup. -/
+
+For `ω ≤ 0` the bound gives `‖T t‖ ≤ 1`, so `T` contracts; note that `IsContraction` below is
+nonetheless reserved for the single value `ω = 0`, and `IsQuasiContraction ω` for `ω < 0` is the
+strictly stronger property of exponential decay.
+
+The constant in front of the exponential is fixed to `1`: this is the `M = 1` normalisation, and
+a general `C₀`-semigroup only satisfies `‖T t‖ ≤ M * exp (ω * t)` for some `M ≥ 1`
+(`exists_exp_bound`), which need not be improvable to `M = 1` in the given norm. -/
 def IsQuasiContraction (ω : ℝ) (T : C0Semigroup 𝕜 E) : Prop :=
   ∀ t : ℝ, 0 ≤ t → ‖T t‖ ≤ Real.exp (ω * t)
 
