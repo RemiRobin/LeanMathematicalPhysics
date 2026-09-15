@@ -176,6 +176,80 @@ norm rather than the operator norm inherited from `H →L[ℂ] H`. -/
 def TraceClassOp (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H] :
     Type _ := ↥(traceClass H)
 
+/-! ### Rank-one operators are trace class
+
+The trace-class files up to here never exhibit a single concrete trace-class operator; these are
+the first.  `rankOne u u = |u⟩⟨u|` is a rank-one orthogonal projection for a unit vector `u`, so
+it is positive, equal to its own absolute value, and `posTrace` of it is a Parseval sum equal to
+`1`.  The general `|x⟩⟨u|` then follows by the ideal property.
+-/
+
+omit [CompleteSpace H] in
+/-- Composing two rank-one operators. -/
+theorem rankOne_mul_rankOne (y x w v : H) :
+    rankOne y x * rankOne w v = (inner ℂ y v : ℂ) • rankOne w x := by
+  ext z
+  simp only [mul_apply_eq_comp, rankOne_apply, inner_smul_right, smul_smul, smul_apply]
+  ring_nf
+
+/-- A rank-one projection is self-adjoint. -/
+theorem star_rankOne_self (u : H) : star (rankOne u u) = rankOne u u := by
+  rw [ContinuousLinearMap.star_eq_adjoint]
+  symm
+  rw [ContinuousLinearMap.eq_adjoint_iff]
+  intro x y
+  simp only [rankOne_apply, inner_smul_left, inner_smul_right]
+  rw [inner_conj_symm]
+  ring
+
+/-- `|u⟩⟨u|` is a positive operator, being `P⋆P` for the projection `P` it is. -/
+theorem rankOne_nonneg {u : H} (hu : ‖u‖ = 1) : 0 ≤ rankOne u u := by
+  have h : rankOne u u = star (rankOne u u) * rankOne u u := by
+    rw [star_rankOne_self, rankOne_mul_rankOne, inner_self_eq_norm_sq_to_K, hu]
+    norm_num
+  rw [h]
+  exact star_mul_self_nonneg _
+
+/-- **A rank-one projection has unit trace norm**: its diagonal entries are `|⟪u, eᵢ⟫|²`, which
+Parseval sums to `‖u‖² = 1`. -/
+theorem traceNorm_rankOne_self {u : H} (hu : ‖u‖ = 1) : traceNorm (rankOne u u) = 1 := by
+  obtain ⟨w, bas, -⟩ := exists_hilbertBasis ℂ H
+  have hpos := rankOne_nonneg hu
+  have hterm : ∀ i, RCLike.re (inner ℂ (bas i) (rankOne u u (bas i)))
+      = ‖(inner ℂ u (bas i) : ℂ)‖ ^ 2 := by
+    intro i
+    rw [rankOne_apply, inner_smul_right, ← inner_conj_symm u (bas i), RCLike.conj_mul]
+    simp [norm_inner_symm (bas i) u, ← Complex.ofReal_pow]
+  have hsum : HasSum (fun i => ‖(inner ℂ u (bas i) : ℂ)‖ ^ 2) 1 := by
+    have h := bas.hasSum_norm_sq_inner u
+    rw [hu, one_pow] at h
+    simpa only [norm_inner_symm] using h
+  rw [traceNorm, CFC.abs_of_nonneg _ hpos, posTrace_eq_tsum_re_inner hpos bas]
+  simp only [hterm]
+  rw [← ENNReal.ofReal_tsum_of_nonneg (fun n => by positivity) hsum.summable, hsum.tsum_eq,
+    ENNReal.ofReal_one]
+
+theorem isTraceClass_rankOne_self {u : H} (hu : ‖u‖ = 1) : IsTraceClass (rankOne u u) := by
+  rw [IsTraceClass, traceNorm_rankOne_self hu]
+  exact ENNReal.one_ne_top
+
+/-- **`|x⟩⟨u|` is trace class** for a unit vector `u`: it is `|x⟩⟨u|` times the projection
+`|u⟩⟨u|`, and the trace class is an ideal. -/
+theorem isTraceClass_rankOne {u : H} (hu : ‖u‖ = 1) (x : H) : IsTraceClass (rankOne u x) := by
+  have h : rankOne u x * rankOne u u = rankOne u x := by
+    rw [rankOne_mul_rankOne, inner_self_eq_norm_sq_to_K, hu]
+    norm_num
+  have h2 := (isTraceClass_rankOne_self hu).mul_left (rankOne u x)
+  rwa [h] at h2
+
+/-- **`tr |x⟩⟨u| = ⟪u, x⟫`** for a unit vector `u`. -/
+theorem trace_rankOne {u : H} (hu : ‖u‖ = 1) (x : H) :
+    trace (rankOne u x) = inner ℂ u x := by
+  obtain ⟨w, bas, -⟩ := exists_hilbertBasis ℂ H
+  have h := hasSum_inner_rankOne_mul (1 : H →L[ℂ] H) u x bas
+  simp only [mul_one, one_apply_eq_self] at h
+  rw [trace_eq_tsum (isTraceClass_rankOne hu x) bas, h.tsum_eq]
+
 namespace TraceClassOp
 
 instance : AddCommGroup (TraceClassOp H) := inferInstanceAs (AddCommGroup (traceClass H))

@@ -29,6 +29,7 @@ import MathematicalPhysics.Bosonic.FiniteRank
 import MathematicalPhysics.Bosonic.Lindblad
 import MathematicalPhysics.Bosonic.Moments
 import MathematicalPhysics.Bosonic.Sobolev
+import MathematicalPhysics.Bosonic.Embed
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
