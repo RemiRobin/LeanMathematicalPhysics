@@ -292,7 +292,7 @@ theorem isPositivityPreserving_gkslSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm
   have hL : (gkslSemigroup Hm L) t
       = NormedSpace.exp (t • ((∑ j, sandwich (L j) (star (L j)))
         + (sandwich (gkslDrift Hm L) 1 + sandwich 1 (star (gkslDrift Hm L))))) := by
-    rw [show (gkslSemigroup Hm L) t = NormedSpace.exp (t • gksl Hm L) from rfl, gksl_eq_add hHm]
+    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
   rw [hL]
   refine IsPositivityPreserving.of_tendsto (l := Filter.atTop)
     (Φ := fun n : ℕ => (NormedSpace.exp ((t / n) • (∑ j, sandwich (L j) (star (L j))))
@@ -339,8 +339,8 @@ theorem isTracePreserving_gkslSemigroup {K : ℕ} (Hm : H →L[ℂ] H) (L : Fin 
       = traceCLM ((NormedSpace.exp ((0 : ℝ) • gksl Hm L)) T) :=
     fun u => is_const_of_deriv_eq_zero (fun v => (hderiv v).differentiableAt)
       (fun v => (hderiv v).deriv) u 0
-  have h := hconst t
-  rw [show (gkslSemigroup Hm L) t = NormedSpace.exp (t • gksl Hm L) from rfl]
+  have h := hconst (max t 0)
+  rw [gkslSemigroup, C0Semigroup.ofBounded_apply_max]
   simpa [traceCLM_apply] using h
 
 /-- **The GKSL semigroup with a self-adjoint Hamiltonian is a quantum Markov semigroup.**

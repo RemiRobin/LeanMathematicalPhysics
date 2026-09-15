@@ -70,14 +70,14 @@ Hamiltonian, and a witness that the definition above is not vacuous. -/
 noncomputable def trivial (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
     [CompleteSpace H] : QuantumMarkovSemigroup H where
   toC0Semigroup := C0Semigroup.ofBounded 0
-  isPositivityPreserving' t _ := by
-    simpa using IsPositivityPreserving.one (H := H)
-  isTracePreserving' t _ := by
-    simpa using IsTracePreserving.one (H := H)
+  isPositivityPreserving' t ht := by
+    simpa [C0Semigroup.ofBounded_apply _ ht] using IsPositivityPreserving.one (H := H)
+  isTracePreserving' t ht := by
+    simpa [C0Semigroup.ofBounded_apply _ ht] using IsTracePreserving.one (H := H)
 
 @[simp] theorem trivial_apply (t : ℝ) (T : TraceClassOp H) : trivial H t T = T := by
   change (C0Semigroup.ofBounded 0) t T = T
-  simp
+  simp [C0Semigroup.ofBounded_apply_max]
 
 /-! ### The two structural properties -/
 

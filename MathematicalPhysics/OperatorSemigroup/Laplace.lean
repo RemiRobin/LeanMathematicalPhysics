@@ -33,7 +33,8 @@ closes the remaining gaps of `OperatorSemigroup.Dissipative`.
   `A (R(lam) y) = lam R(lam) y - y`.
 * `C0Semigroup.HasExpBound.laplaceFun_apply_sub` — `R(lam) (lam x - A x) = x` for `x ∈ D(A)`.
 * `LinearPMap.IsQuasiDissipative.closure` — quasi-dissipativity survives closure.
-* `C0Semigroup.ext_of_generator_eq` — **the generator determines the semigroup.**
+* `C0Semigroup.ext_of_generator_eq` — **the generator determines the semigroup**, as a genuine
+  equality `T = S`.
 * `LinearPMap.hille_yosida` — Theorem 2.5.
 * `LinearPMap.lumer_phillips` — Theorem 2.7.
 
@@ -540,23 +541,27 @@ theorem apply_eq_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S
   have hconst := constant_of_has_deriv_right_zero hcont hderiv t (Set.right_mem_Icc.mpr ht)
   simpa using hconst
 
-/-- **The generator determines the semigroup.**
-
-Note the shape of the conclusion: `T t = S t` for each `t ≥ 0`, *not* `T = S`.  The latter is
-not provable, and the obstruction is a modelling artefact rather than mathematics.  A
-`C0Semigroup` carries `toFun : ℝ → (E →L[𝕜] E)` defined on all of `ℝ`, but every axiom of the
-structure constrains it only on `[0, ∞)`; two semigroups may therefore agree everywhere that
-matters and still differ at negative times, where the values are pure junk.  Extensionality in
-the structure `T = S` would require a normalising axiom such as `toFun t = toFun 0` for `t < 0`,
-which the definition deliberately does not impose. -/
-theorem ext_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator) {t : ℝ}
-    (ht : 0 ≤ t) : T t = S t := by
+/-- Two semigroups with the same generator agree at every non-negative time. -/
+theorem apply_eq_apply_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator)
+    {t : ℝ} (ht : 0 ≤ t) : T t = S t := by
   have heq : Set.EqOn (T t) (S t) (T.genDomain : Set E) := by
     intro v hv
     obtain ⟨z, hz⟩ := hv
     exact apply_eq_of_generator_eq h hz ht
   exact ContinuousLinearMap.ext fun v =>
     congrFun (Continuous.ext_on T.dense_genDomain (T t).continuous (S t).continuous heq) v
+
+/-- **The generator determines the semigroup** (Engel–Nagel Thm. II.1.4, Pazy Thm. 1.2.6).
+
+This is a genuine equality of semigroups, not merely agreement at non-negative times: the
+normalising field `C0Semigroup.map_neg'` fixes the values at negative times, so
+`C0Semigroup.ext` upgrades `apply_eq_apply_of_generator_eq` to `T = S`. -/
+theorem ext_of_generator_eq {T S : C0Semigroup 𝕜 E} (h : T.generator = S.generator) : T = S :=
+  C0Semigroup.ext fun _ ht => apply_eq_apply_of_generator_eq h ht
+
+/-- The generator map is injective. -/
+theorem generator_injective : Function.Injective (generator : C0Semigroup 𝕜 E → E →ₗ.[𝕜] E) :=
+  fun _ _ h => ext_of_generator_eq h
 
 end C0Semigroup
 

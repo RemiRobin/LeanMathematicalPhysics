@@ -29,6 +29,13 @@ reader about the completeness of the development and about Mathlib's instance co
 
 ### Notable
 
+**N1 — FIXED (2026-09-15), by option (b).** `C0Semigroup` now carries the normalising field
+`map_neg' : ∀ t < 0, toFun t = 1`; `C0Semigroup.ext` compares semigroups at non-negative times
+only; `ext_of_generator_eq` concludes `T = S` and `generator_injective` follows. The only
+construction that had to change was `ofBounded`, now `exp (max t 0 • B)`; `limSemigroup`
+already truncated. `tendsto_trotter_ofBounded` is now stated for `t ≥ 0` (the `exp`-level
+`tendsto_exp_trotter` keeps all real `t`). Original finding below.
+
 **N1. `ext_of_generator_eq` cannot be upgraded to `T = S`, and the file does not say so.**
 `Laplace.lean:544–545` proves `T.generator = S.generator → ∀ t ≥ 0, T t = S t`.  Textbooks (EN
 Thm II.1.4, P Thm 1.2.6) phrase the conclusion as "the semigroup is uniquely determined".  Because

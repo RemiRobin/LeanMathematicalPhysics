@@ -36,7 +36,21 @@ open Filter Topology Set
 /-- A **strongly continuous one-parameter semigroup**, or `C₀`-semigroup, of bounded
 operators on `E`: a family `T t` of bounded operators, defined for `t ≥ 0`, with
 `T 0 = 1`, `T (s + t) = T s ∘ T t`, and such that every orbit `t ↦ T t x` is continuous
-at `t = 0` from the right. -/
+at `t = 0` from the right.
+
+## Why the time parameter is `ℝ`, and what happens at negative times
+
+Mathematically a `C₀`-semigroup is a map on `[0, ∞)`.  It is stored here as a map on all of
+`ℝ` because Mathlib's derivatives and integrals require a domain that is a normed *field*, and
+`[0, ∞)` is not one: every analytic statement about orbits would otherwise have to be made
+about an extension to `ℝ` anyway.
+
+The three semigroup laws only constrain `t ≥ 0`.  Left there, the values at negative times
+would be arbitrary, and two semigroups agreeing at every `t ≥ 0` could still be unequal as
+terms — so "the generator determines the semigroup" could not be stated as `T = S`.  The
+field `map_neg'` fixes the convention `T t = 1` for `t < 0`.  It carries no mathematics; it is
+what makes `C0Semigroup.ext` true, and hence makes the structure equivalent to "a map on
+`[0, ∞)` satisfying the laws". -/
 structure C0Semigroup (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGroup E]
     [NormedSpace 𝕜 E] where
   /-- The underlying family of operators. -/
@@ -47,6 +61,8 @@ structure C0Semigroup (𝕜 : Type*) (E : Type*) [RCLike 𝕜] [NormedAddCommGro
   map_add' : ∀ ⦃s t : ℝ⦄, 0 ≤ s → 0 ≤ t → toFun (s + t) = (toFun s).comp (toFun t)
   /-- Strong continuity at `0` from the right. -/
   tendsto_zero' : ∀ x : E, Tendsto (fun t : ℝ => toFun t x) (𝓝[≥] (0 : ℝ)) (𝓝 x)
+  /-- The normalising convention at negative times; see the structure's docstring. -/
+  map_neg' : ∀ ⦃t : ℝ⦄, t < 0 → toFun t = 1
 
 namespace C0Semigroup
 
@@ -59,6 +75,22 @@ instance : FunLike (C0Semigroup 𝕜 E) ℝ (E →L[𝕜] E) where
 variable (T : C0Semigroup 𝕜 E)
 
 @[simp] lemma map_zero : T 0 = 1 := T.map_zero'
+
+lemma map_neg {t : ℝ} (ht : t < 0) : T t = 1 := T.map_neg' ht
+
+/-- `T t = T (max t 0)`: a semigroup only ever sees the non-negative part of its argument. -/
+lemma apply_max (t : ℝ) : T t = T (max t 0) := by
+  rcases le_or_gt 0 t with h | h
+  · rw [max_eq_left h]
+  · rw [max_eq_right h.le, T.map_neg h, T.map_zero]
+
+/-- **Extensionality**: two semigroups agreeing at all non-negative times are equal. -/
+@[ext] theorem ext {T S : C0Semigroup 𝕜 E} (h : ∀ t : ℝ, 0 ≤ t → T t = S t) : T = S := by
+  apply DFunLike.coe_injective
+  funext t
+  rcases le_or_gt 0 t with ht | ht
+  · exact h t ht
+  · rw [T.map_neg ht, S.map_neg ht]
 
 lemma map_add {s t : ℝ} (hs : 0 ≤ s) (ht : 0 ≤ t) : T (s + t) = (T s).comp (T t) :=
   T.map_add' hs ht
