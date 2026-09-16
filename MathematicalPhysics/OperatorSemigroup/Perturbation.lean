@@ -62,6 +62,11 @@ closability.
 * `LinearPMap.range_closure_eq_univ`, `LinearPMap.existsUnique_of_dense_range` — a closable
   operator bounded below with dense range has a closure that is a **bijection onto `X`**, with
   `‖u‖ ≤ m⁻¹ ‖A u‖`.  This is where "dense range" becomes "resolvent".
+* `LinearPMap.inverseCLM` — and this is where "resolvent" becomes a **bounded operator**: a
+  bijective, bounded below `f : X →ₗ.[𝕜] X` has an inverse `f⁻¹ : X →L[𝕜] X` with
+  `‖f⁻¹‖ ≤ c⁻¹`, characterised by `LinearPMap.apply_inverseCLM` and
+  `LinearPMap.inverseCLM_apply_apply`.  Linearity of `f⁻¹` is not assumed: it follows from the
+  uniqueness half of the bijectivity hypothesis.
 -/
 
 open Filter Topology Set
@@ -165,6 +170,84 @@ theorem existsUnique_of_dense_range [CompleteSpace X] {A : X →ₗ.[𝕜] X} {m
   obtain ⟨u, hu⟩ := hmem
   exact ⟨u, hu, fun v hv =>
     Subtype.ext (injective_closure_of_norm_le hm hA h (hv.trans hu.symm))⟩
+
+
+/-! ### The inverse of a bijective, bounded below operator, as a bounded operator -/
+
+section Inverse
+
+variable {f : X →ₗ.[𝕜] X}
+
+/-- The unique solution of `f u = z`, as an element of the domain. -/
+noncomputable def invDom (hbij : ∀ z : X, ∃! u : f.domain, f u = z) (z : X) : f.domain :=
+  (hbij z).exists.choose
+
+theorem apply_invDom (hbij : ∀ z : X, ∃! u : f.domain, f u = z) (z : X) :
+    f (invDom hbij z) = z := (hbij z).exists.choose_spec
+
+/-- Anything solving `f u = z` **is** the solution: this is where uniqueness is used, and it is
+what makes `invDom` additive and homogeneous. -/
+theorem invDom_eq (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {z : X} {u : f.domain}
+    (hu : f u = z) : u = invDom hbij z :=
+  (hbij z).unique hu (apply_invDom hbij z)
+
+theorem invDom_add (hbij : ∀ z : X, ∃! u : f.domain, f u = z) (z w : X) :
+    invDom hbij (z + w) = invDom hbij z + invDom hbij w := by
+  refine (invDom_eq hbij ?_).symm
+  rw [f.map_add, apply_invDom, apply_invDom]
+
+theorem invDom_smul (hbij : ∀ z : X, ∃! u : f.domain, f u = z) (c : 𝕜) (z : X) :
+    invDom hbij (c • z) = c • invDom hbij z := by
+  refine (invDom_eq hbij ?_).symm
+  rw [f.map_smul, apply_invDom]
+
+/-- **`f⁻¹` as a bounded operator `X →L[𝕜] X`.**
+
+`f` is only assumed to be a bijection of `f.domain` onto `X` (`hbij`) and bounded below
+(`hbelow`); the inverse is then automatically linear — by uniqueness in `hbij` — and bounded,
+with `‖f⁻¹‖ ≤ c⁻¹`.  This is the step that turns the `∃!` statements produced by
+`LinearPMap.existsUnique_of_dense_range` into an honest resolvent operator. -/
+noncomputable def inverseCLM (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) : X →L[𝕜] X :=
+  LinearMap.mkContinuous
+    { toFun := fun z => (invDom hbij z : X)
+      map_add' := fun z w => by rw [invDom_add hbij]; rfl
+      map_smul' := fun a z => by rw [invDom_smul hbij]; rfl }
+    c⁻¹ (fun z => by
+      have hb := hbelow (invDom hbij z)
+      rw [apply_invDom] at hb
+      change ‖(invDom hbij z : X)‖ ≤ c⁻¹ * ‖z‖
+      rw [inv_mul_eq_div, le_div_iff₀ hc, mul_comm]
+      exact hb)
+
+@[simp] theorem inverseCLM_apply (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) (z : X) :
+    inverseCLM hbij hc hbelow z = (invDom hbij z : X) := rfl
+
+/-- The inverse lands in the domain of `f`. -/
+theorem inverseCLM_mem_domain (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) (z : X) :
+    inverseCLM hbij hc hbelow z ∈ f.domain := (invDom hbij z).2
+
+/-- **`f (f⁻¹ z) = z`**, with the membership of `f⁻¹ z` in the domain supplied. -/
+theorem apply_inverseCLM (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) (z : X) :
+    f ⟨inverseCLM hbij hc hbelow z, inverseCLM_mem_domain hbij hc hbelow z⟩ = z :=
+  apply_invDom hbij z
+
+/-- **`f⁻¹ (f u) = u`**. -/
+theorem inverseCLM_apply_apply (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) (u : f.domain) :
+    inverseCLM hbij hc hbelow (f u) = (u : X) :=
+  congrArg (fun v : f.domain => (v : X)) (invDom_eq hbij (z := f u) rfl).symm
+
+/-- **`‖f⁻¹‖ ≤ c⁻¹`.** -/
+theorem norm_inverseCLM_le (hbij : ∀ z : X, ∃! u : f.domain, f u = z) {c : ℝ} (hc : 0 < c)
+    (hbelow : ∀ u : f.domain, c * ‖(u : X)‖ ≤ ‖f u‖) :
+    ‖inverseCLM hbij hc hbelow‖ ≤ c⁻¹ :=
+  LinearMap.mkContinuous_norm_le _ (by positivity) _
+
+end Inverse
 
 end LinearPMap
 
