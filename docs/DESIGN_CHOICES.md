@@ -180,28 +180,27 @@ using `ℝ≥0`.
 and the type depends on it. Switching to `ℝ≥0` is mechanical but touches every signature; it was
 not done.
 
-### 3.5 Two parallel layers, real self-adjoint and complex
+### 3.5 Two parallel layers, real self-adjoint and complex — and the real one is now redundant
 
 The paper works throughout on the real Banach space `𝒯_{1,sa}`, and this development first
 followed it because the factor `2` in the Cartesian decomposition looked like a genuine
 obstruction (`PAPER_DIFF.md` §5). It is not: the duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` plus Kadison–Schwarz
-gives the sharp bound on the complex space, and Lemmas 3.3 and 3.4 are now proved there
-(`Bosonic/SharpResolvent.lean`, `Bosonic/SobolevComplex.lean`).
+gives the sharp bound on the complex space, and **the whole of Theorem 3.1 is now proved there**
+(`Bosonic/SharpResolvent.lean`, `Bosonic/SobolevComplex.lean`, `Bosonic/JumpTwoPositive.lean`,
+`Bosonic/Theorem31Steps.lean`).
 
-So both layers exist: `Bosonic/Theorem31Sa.lean` over `ℝ` and `Bosonic/Theorem31.lean` over `ℂ`.
+**Consequence, and a decision for the repository owner.** The real layer —
+`TraceClass/SelfAdjoint.lean`, `Bosonic/SobolevSelfAdjoint.lean`, `Bosonic/Theorem31Sa.lean`,
+about 1 650 lines — now proves *strictly less* than the complex layer: it reaches Lemmas 3.3 and
+3.4, but its `DeltaSobolevGeneratesSa` is still an undischarged hypothesis, whereas the complex
+`DeltaSobolevGenerates` is proved. It can be deleted with no loss. It is kept only because
+deleting it is the owner's call, not the formaliser's; treat the duplication as pending removal
+rather than as a design decision.
 
-*Why keep both.* The duality argument needs the semigroup to be **implemented** (Kraus form), which
-holds for the regularised drift `𝓖_ε` but not for `𝓛_δ` — no semigroup for `𝓛_δ` on `𝒯₁(ℋ)` is
-available, since its existence is what Theorem 3.1 asserts. Steps 1–3 of the theorem therefore
-still run on the real layer.
-
-*Debatable, and the largest open question about the shape of this library.* If the route sketched
-at the end of `PAPER_DIFF.md` §5 closes — 2-positivity for sums of sandwich-conjugated resolvents
-— the real self-adjoint layer becomes entirely redundant and roughly 1 650 lines
-(`TraceClass/SelfAdjoint.lean`, `Bosonic/SobolevSelfAdjoint.lean`, `Bosonic/Theorem31Sa.lean`)
-could be deleted. Until then, deleting it would lose the only complete proof of steps 1–3. Someone
-auditing this library should treat the duplication as provisional rather than as a design
-decision.
+*What is worth salvaging if it goes.* `TraceClass/SelfAdjoint.lean`'s
+`norm_apply_le_mul_of_isSelfAdjoint` (a cone bound extends to self-adjoint elements with the same
+constant, by Jordan) is a clean general fact that does not depend on 2-positivity, and the
+self-adjoint real Banach space structure is reusable. The `Bosonic/*Sa.lean` files are not.
 
 ### 3.6 What is deliberately not formalised
 
@@ -268,6 +267,20 @@ After every merge: full-library build with zero warnings (style linters included
 scan above, and `#print axioms` on the headline results of the merged work. The root module
 `MathematicalPhysics.lean` cannot be built directly because `Tutorial.lean` is deliberately broken
 as a teaching exercise; the build command is the explicit module list minus `Tutorial`.
+
+### 5.4 Two performance traps specific to this scale
+
+Both cost hours before being understood, and neither is a style question at 28 000 lines:
+
+* **Never hand a `𝒯_f`-level inequality straight to a `W^{k,1}`-level goal.** A hypothesis
+  concluding `‖sobolevTf hk (c • x − f x)‖` against a goal wanting
+  `‖c • sobolevTf hk x − sobolevTf hk (f x)‖` differs only by `map_sub`/`map_smul`, but Lean will
+  try `whnf` and burn millions of heartbeats before failing — and report the failure at an
+  unrelated line. Rewrite with `map_sub`/`map_smul` first; then it is instant.
+* **Keep resolvents opaque.** `set R := LinearPMap.inverseCLM …` poisons every later defeq check;
+  the same proof with `R` arriving as an existential witness from a separate lemma
+  (`exists_resolvent_regDriftSobolev`) went from not finishing at 2·10⁶ heartbeats to 7 seconds.
+  The same applies to a Neumann inverse: introduce it with `obtain`, not `set`.
 
 ---
 
