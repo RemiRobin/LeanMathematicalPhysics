@@ -48,6 +48,13 @@ The paper's own form of the core uses the resolvent `R = R(lam, A)` (here the La
   **bounded** expression `R x R⋆ ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`.
 * `C0Semigroup.hasCore_sandwichLaplaceRange` — **`D₁` is a core** as well.
 
+Finally, this is the first file that sees both `C0Semigroup.laplace` and the positive cone of
+`𝓢¹(H)`, so it is also where `C0Semigroup.isPositivityPreserving_laplace` lives — the resolvent
+of a positivity-preserving semigroup on `𝓢¹(H)` preserves positivity, Equation (32) of the
+paper.  (`QuantumSemigroup/Basic.lean`, the natural home, does not reach
+`OperatorSemigroup/Laplace.lean`, and importing the whole generation theory there would make
+`Bosonic/Embed.lean` and everything above it depend on it.)
+
 ## Implementation notes
 
 Density of `D₀` is the only step with content, and it is proved for an arbitrary dense set `O`
@@ -424,5 +431,32 @@ theorem hasCore_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExp
   hasCore_of_invariant (sandwichLaplaceRange_le_genDomain b hT hlam)
     (dense_sandwichLaplaceRange b hT hlam)
     fun _t ht _z hz => implemented_apply_mem_sandwichLaplaceRange b hT hlam ht hz
+
+/-! ### The resolvent of a positivity-preserving semigroup on `𝓢¹(H)` -/
+
+section Positivity
+
+open MeasureTheory
+open scoped ComplexOrder
+
+/-- **The resolvent of a positivity-preserving `C₀`-semigroup on `𝓢¹(H)` preserves
+positivity.**  This is Equation (32) of Gondolf–Möbus–Rouzé: `R(λ) x = ∫₀^∞ e^{-λ s} Φ_s x ds`
+is a Bochner integral of positive operators, so `TraceClassOp.nonneg_toCLM_integral` applies. -/
+theorem isPositivityPreserving_laplace {T : C0Semigroup ℂ (TraceClassOp H)} {M w lam : ℝ}
+    (hT : T.HasExpBound M w) (hlam : w < lam)
+    (hpos : ∀ t : ℝ, 0 ≤ t → IsPositivityPreserving (T t)) :
+    IsPositivityPreserving (C0Semigroup.laplace hT hlam) := by
+  intro y hy
+  rw [laplace_apply, laplaceFun]
+  refine TraceClassOp.nonneg_toCLM_integral (hT.integrableOn hlam y le_rfl) ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
+  have h1 : 0 ≤ (T t y).toCLM := hpos t (le_of_lt ht) y hy
+  have e : Real.exp (-(lam * t)) • T t y = ((Real.exp (-(lam * t)) : ℝ) : ℂ) • T t y :=
+    RCLike.real_smul_eq_coe_smul (K := ℂ) _ _
+  rw [e, TraceClassOp.toCLM_smul, ContinuousLinearMap.nonneg_iff_isPositive]
+  exact ((ContinuousLinearMap.nonneg_iff_isPositive _).mp h1).smul_of_nonneg
+    (RCLike.ofReal_nonneg.mpr (Real.exp_nonneg _))
+
+end Positivity
 
 end C0Semigroup

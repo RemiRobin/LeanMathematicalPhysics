@@ -39,8 +39,10 @@ What is *not* in Mathlib, and what this file adds, is the interaction with the t
 ## API added to `TraceClassOp`
 
 `𝓢¹(H)` had no `star` before this file.  We add a `StarAddMonoid (TraceClassOp H)` instance
-(the adjoint, which is trace-norm isometric by `traceNorm_star`) together with `toCLM_star`
-and `TraceClassOp.norm_star`; the Cartesian decomposition needs it.
+(the adjoint, which is trace-norm isometric by `traceNorm_star`) together with `toCLM_star`,
+`TraceClassOp.norm_star`, conjugate homogeneity (`TraceClassOp.star_smul_traceClass`) and the
+action on the rank-one operators (`star_rankOneTC`, `TraceClassOp.star_mkRankOne`); the
+Cartesian decomposition needs it.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -164,6 +166,21 @@ noncomputable instance : StarAddMonoid (TraceClassOp H) where
 /-- **The adjoint is a trace-norm isometry of `𝓢¹(H)`.** -/
 theorem norm_star (T : TraceClassOp H) : ‖star T‖ = ‖T‖ := by
   rw [norm_def, norm_def, toCLM_star, traceNorm_star]
+
+/-- The adjoint on `𝓢¹(H)` is conjugate-homogeneous. -/
+theorem star_smul_traceClass (c : ℂ) (T : TraceClassOp H) :
+    star (c • T) = (starRingEnd ℂ) c • star T :=
+  toCLM_injective <| by
+    rw [toCLM_star, toCLM_smul, toCLM_smul, toCLM_star, star_smul, Complex.star_def]
+
+/-- `star |bₘ⟩⟨bₙ| = |bₙ⟩⟨bₘ|`: the adjoint transposes the matrix units of a Hilbert basis. -/
+theorem _root_.star_rankOneTC (b : HilbertBasis ι ℂ H) (m n : ι) :
+    star (rankOneTC b m n) = rankOneTC b n m :=
+  toCLM_injective <| by rw [toCLM_star, toCLM_rankOneTC, toCLM_rankOneTC, star_rankOne]
+
+/-- `star |x⟩⟨y| = |y⟩⟨x|` in `𝓢¹(H)`: `star_rankOneTC` for arbitrary vectors. -/
+theorem star_mkRankOne (y x : H) : star (mkRankOne y x) = mkRankOne x y :=
+  toCLM_injective <| by rw [toCLM_star, toCLM_mkRankOne, toCLM_mkRankOne, star_rankOne]
 
 /-! ### The bundled Jordan decomposition -/
 
