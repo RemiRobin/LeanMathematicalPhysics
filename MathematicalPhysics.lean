@@ -24,6 +24,7 @@ import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.TraceClass.Jordan
 import MathematicalPhysics.TraceClass.SelfAdjoint
 import MathematicalPhysics.TraceClass.Approx
+import MathematicalPhysics.TraceClass.Duality
 import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.QuantumSemigroup.Markov
 import MathematicalPhysics.QuantumSemigroup.GKSL
