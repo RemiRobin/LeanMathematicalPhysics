@@ -64,6 +64,11 @@ version of `dense_span_rankOneTC` for an arbitrary index type.)
   norm-convergent series, which is what a Neumann series produces —
   `isTwoPositive_dualMapL_of_hasSum` and `isTwoPositive_dualMapL_tsum`, both built on
   `isTwoPositive_dualMapL_of_tendsto`.
+* **The Kraus sandwich**: `dualMap_sandwich_star` — the dual of `x ↦ A x A⋆` is `V ↦ A⋆ V A` —
+  with `dualMapL_sandwich_star` identifying it with `OperatorPositiveMap.sandwichCLM A`, and
+  `isTwoPositive_dualMapL_sandwich_star`, its 2-positivity, which is unconditional.  This is the
+  *bounded* counterpart of `C0Semigroup.isTwoPositive_dualMapL_conj_laplace`, with no integral
+  in sight, and it is what every Kraus-form estimate in the Bosonic files rests on.
 
 ## What is used from elsewhere
 
@@ -703,5 +708,39 @@ theorem isTwoPositive_dualMapL_tsum (b : HilbertBasis ℕ ℂ H) {κ : Type*}
     (hTwo : ∀ i, IsTwoPositive (dualMapL b (Ψn i))) (hsum : Summable Ψn) :
     IsTwoPositive (dualMapL b (∑' i, Ψn i)) :=
   isTwoPositive_dualMapL_of_hasSum b hTwo hsum.hasSum
+
+/-! ### The dual of a Kraus sandwich -/
+
+/-- **`tr ((A x A⋆) V) = tr (x (A⋆ V A))`.** -/
+theorem trace_mul_sandwich_star (A V : H →L[ℂ] H) (T : TraceClassOp H) :
+    trace ((sandwich A (star A) T).toCLM * V) = trace (T.toCLM * (star A * V * A)) := by
+  have h1 : (sandwich A (star A) T).toCLM * V = (sandwich A (star A * V) T).toCLM := by
+    rw [toCLM_sandwich, toCLM_sandwich]
+    noncomm_ring
+  rw [h1, trace_sandwich]
+  exact (trace_mul_comm T.isTraceClass _).symm
+
+/-- **The dual of the Kraus map `x ↦ A x A⋆` is `V ↦ A⋆ V A`.** -/
+theorem dualMap_sandwich_star (b : HilbertBasis ℕ ℂ H) (A V : H →L[ℂ] H) :
+    dualMap (sandwich A (star A)) V = star A * V * A := by
+  refine pairing_injective ?_
+  rw [pairing_dualMap b]
+  refine ContinuousLinearMap.ext fun T => ?_
+  rw [ContinuousLinearMap.comp_apply, pairing_apply, pairing_apply]
+  exact trace_mul_sandwich_star A V T
+
+/-- **The dual of `x ↦ A x A⋆` is the sandwich `V ↦ A⋆ V A` of
+`OperatorPositiveMap.sandwichCLM`.** -/
+theorem dualMapL_sandwich_star (b : HilbertBasis ℕ ℂ H) (A : H →L[ℂ] H) :
+    dualMapL b (sandwich A (star A)) = OperatorPositiveMap.sandwichCLM A :=
+  ContinuousLinearMap.ext fun V => by
+    rw [dualMapL_apply, dualMap_sandwich_star b, OperatorPositiveMap.sandwichCLM_apply]
+
+open OperatorPositiveMap in
+/-- **The dual of a single Kraus sandwich is 2-positive.** -/
+theorem isTwoPositive_dualMapL_sandwich_star (b : HilbertBasis ℕ ℂ H) (A : H →L[ℂ] H) :
+    IsTwoPositive (dualMapL b (sandwich A (star A))) := by
+  rw [dualMapL_sandwich_star b A]
+  exact isTwoPositive_sandwichCLM A
 
 end TraceClassOp

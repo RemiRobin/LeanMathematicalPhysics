@@ -57,6 +57,7 @@ import MathematicalPhysics.Bosonic.SobolevComplex
 import MathematicalPhysics.Bosonic.SobolevSelfAdjoint
 import MathematicalPhysics.Bosonic.JumpTwoPositive
 import MathematicalPhysics.Bosonic.Theorem31
+import MathematicalPhysics.Bosonic.Theorem31Steps
 import MathematicalPhysics.Bosonic.Theorem31Sa
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
