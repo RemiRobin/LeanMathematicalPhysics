@@ -55,6 +55,9 @@ closability.
   operator bounded below has a closure that is bounded below by the same constant, hence
   injective.  **Mathlib gap**: `Mathlib/Topology/Algebra/Module/LinearPMap.lean` has no
   quantitative statement about `LinearPMap.closure` at all.
+* `LinearPMap.range_closure_eq_univ`, `LinearPMap.existsUnique_of_dense_range` — a closable
+  operator bounded below with dense range has a closure that is a **bijection onto `X`**, with
+  `‖u‖ ≤ m⁻¹ ‖A u‖`.  This is where "dense range" becomes "resolvent".
 -/
 
 open Filter Topology Set
@@ -93,6 +96,71 @@ theorem injective_closure_of_norm_le {A : X →ₗ.[𝕜] X} {m : ℝ} (hm : 0 <
     nlinarith [norm_nonneg ((x - y : A.closure.domain) : X)]
   rw [norm_eq_zero] at hzero
   rwa [Submodule.coe_sub, sub_eq_zero] at hzero
+
+/-- **A closed operator bounded below has closed range.**  Boundedness below makes the
+preimages of a convergent sequence Cauchy, and closedness puts the limit back in the domain.
+This is `LinearPMap.isClosed_quasiRange` with dissipativity replaced by a bare lower bound. -/
+theorem isClosed_range_of_norm_le [CompleteSpace X] {A : X →ₗ.[𝕜] X} {m : ℝ} (hm : 0 < m)
+    (hcl : A.IsClosed) (h : ∀ x : A.domain, m * ‖(x : X)‖ ≤ ‖A x‖) :
+    _root_.IsClosed (Set.range fun x : A.domain => A x) := by
+  refine IsSeqClosed.isClosed ?_
+  intro y z hy hz
+  simp only [Set.mem_range] at hy
+  choose x hx using hy
+  have hkey : ∀ i j : ℕ, m * ‖(x i : X) - (x j : X)‖ ≤ ‖y i - y j‖ := by
+    intro i j
+    have hb := h (x i - x j)
+    have e : A (x i - x j) = y i - y j := by rw [A.map_sub, hx i, hx j]
+    rw [show ((x i - x j : A.domain) : X) = (x i : X) - (x j : X) from rfl, e] at hb
+    exact hb
+  have hcau : CauchySeq (fun n => (x n : X)) := by
+    rw [Metric.cauchySeq_iff]
+    intro δ hδ
+    obtain ⟨N, hN⟩ := Metric.cauchySeq_iff.mp hz.cauchySeq (m * δ) (by positivity)
+    refine ⟨N, fun i hi j hj => ?_⟩
+    have h1 := hkey i j
+    have h2 := hN i hi j hj
+    rw [dist_eq_norm] at h2 ⊢
+    nlinarith [h1, h2, hm]
+  obtain ⟨w, hw⟩ := cauchySeq_tendsto_of_complete hcau
+  have hAx : Tendsto (fun n => A (x n)) atTop (𝓝 z) :=
+    Tendsto.congr (fun n => (hx n).symm) hz
+  have hgraph : ∀ n, ((x n : X), A (x n)) ∈ A.graph :=
+    fun n => (LinearPMap.mem_graph_iff _).mpr ⟨x n, rfl, rfl⟩
+  have hlim : ((w, z) : X × X) ∈ A.graph :=
+    _root_.IsClosed.isSeqClosed hcl hgraph (hw.prodMk_nhds hAx)
+  obtain ⟨u, _, hu2⟩ := (LinearPMap.mem_graph_iff _).mp hlim
+  exact ⟨u, hu2⟩
+
+/-- The range of a `LinearPMap` is contained in the range of its closure. -/
+theorem range_subset_range_closure (A : X →ₗ.[𝕜] X) :
+    (Set.range fun x : A.domain => A x)
+      ⊆ Set.range fun x : A.closure.domain => A.closure x := by
+  rintro _ ⟨x, rfl⟩
+  exact ⟨⟨(x : X), (A.le_closure).1 x.2⟩, ((A.le_closure).2 rfl).symm⟩
+
+/-- **A closable operator that is bounded below and has dense range has a *surjective*
+closure.**  The closure is bounded below by the same constant and is closed, so its range is
+closed; it contains the dense range of `A`, hence is everything. -/
+theorem range_closure_eq_univ [CompleteSpace X] {A : X →ₗ.[𝕜] X} {m : ℝ} (hm : 0 < m)
+    (hA : A.IsClosable) (h : ∀ x : A.domain, m * ‖(x : X)‖ ≤ ‖A x‖)
+    (hdense : Dense (Set.range fun x : A.domain => A x)) :
+    (Set.range fun x : A.closure.domain => A.closure x) = Set.univ := by
+  have hclosed := isClosed_range_of_norm_le hm hA.closure_isClosed (norm_le_norm_closure hA h)
+  exact hclosed.closure_eq.symm.trans (hdense.mono (range_subset_range_closure A)).closure_eq
+
+/-- **The closure is a bijection onto `X`, with `‖u‖ ≤ m⁻¹ ‖A u‖`.**  This is the resolvent
+statement: `A.closure` is injective by `injective_closure_of_norm_le`, surjective by
+`range_closure_eq_univ`. -/
+theorem existsUnique_of_dense_range [CompleteSpace X] {A : X →ₗ.[𝕜] X} {m : ℝ} (hm : 0 < m)
+    (hA : A.IsClosable) (h : ∀ x : A.domain, m * ‖(x : X)‖ ≤ ‖A x‖)
+    (hdense : Dense (Set.range fun x : A.domain => A x)) (z : X) :
+    ∃! u : A.closure.domain, A.closure u = z := by
+  have hmem : z ∈ (Set.range fun x : A.closure.domain => A.closure x) := by
+    rw [range_closure_eq_univ hm hA h hdense]; trivial
+  obtain ⟨u, hu⟩ := hmem
+  exact ⟨u, hu, fun v hv =>
+    Subtype.ext (injective_closure_of_norm_le hm hA h (hv.trans hu.symm))⟩
 
 end LinearPMap
 
