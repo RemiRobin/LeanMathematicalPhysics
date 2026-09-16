@@ -47,17 +47,26 @@ hypothesis here.
 any `Φ` with `Φ V = ∑ i ∈ s, (A i)⋆ V (A i)` is 2-positive — the image quadratic form at `(u, v)`
 is the sum of the original ones at `(A i u, A i v)` — so `norm_map_le_of_eq_sum_sandwich` gives
 `‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖` for such maps with **no** extra hypothesis.  This is the concrete case that
-motivated the file, and it is unconditional.  `isTwoPositive_of_eq_integral` does the same for
-a Bochner integral of 2-positive maps, and `norm_map_le_of_eq_integral_sandwich` specialises it
-to `Φ V = ∫ t, w t • (A t)⋆ V (A t) ∂μ` with `w ≥ 0` — take `μ = volume.restrict (Ioi 0)` for
-the weighted integral over `Ioi 0`.
+motivated the file, and it is unconditional.  `isTwoPositive_of_inner_eq_integral` does the
+same for an integral of 2-positive maps *presented weakly*, through its matrix elements;
+`isTwoPositive_of_eq_integral` is the Bochner special case, deduced from it, and
+`norm_map_le_of_eq_integral_sandwich` specialises that to `Φ V = ∫ t, w t • (A t)⋆ V (A t) ∂μ`
+with `w ≥ 0` — take `μ = volume.restrict (Ioi 0)` for the weighted integral over `Ioi 0`.
+
+**Which integral lemma to reach for.**  `isTwoPositive_of_eq_integral` and
+`norm_map_le_of_eq_integral_sandwich` require `Integrable (fun t => F t V) μ` in the *operator
+norm* of `ℬ(H)`.  A merely strongly continuous family does not satisfy this — for a
+`C₀`-semigroup `P`, `t ↦ (P t)⋆ V (P t)` need not be norm measurable, the operator-norm
+topology on `ℬ(H)` not being separable — so the dual of a resolvent, which is a weak-⋆
+integral, is out of their reach.  Use `isTwoPositive_of_inner_eq_integral` there.
 
 ## Main results
 
 * `IsPositiveMap.norm_map_le_of_isSelfAdjoint`, `IsPositiveMap.norm_map_le_two_mul_mul`.
 * `IsTwoPositive.norm_map_le`, `IsTwoPositive.opNorm_eq_norm_map_one`.
 * `isTwoPositive_of_eq_sum_sandwich`, `norm_map_le_of_eq_sum_sandwich`.
-* `isTwoPositive_of_eq_integral`, `norm_map_le_of_eq_integral_sandwich`.
+* `isTwoPositive_of_inner_eq_integral` — the weak (matrix-element) integral hypothesis, which
+  subsumes `isTwoPositive_of_eq_integral` and `norm_map_le_of_eq_integral_sandwich`.
 * **The algebra of 2-positivity**: `IsTwoPositive.comp`, `isTwoPositive_one`,
   `IsTwoPositive.add`, `IsTwoPositive.sum`, `IsTwoPositive.smul_of_nonneg`,
   `IsTwoPositive.pow` and `isTwoPositive_of_tendsto`.  `IsPosForm` is a *non-strict*
@@ -544,16 +553,6 @@ omit [CompleteSpace H] in
 lemma innerApplyCLM_apply (x y : H) (T : H →L[ℂ] H) :
     innerApplyCLM x y T = inner ℂ x (T y) := rfl
 
-/-- The form `T ↦ ⟪T y, x⟫`, which is only *real*-linear in `T`. -/
-noncomputable def innerApplyCLMFlip (x y : H) : (H →L[ℂ] H) →L[ℝ] ℂ :=
-  (Complex.conjCLE : ℂ →L[ℝ] ℂ).comp ((innerApplyCLM x y).restrictScalars ℝ)
-
-omit [CompleteSpace H] in
-@[simp]
-lemma innerApplyCLMFlip_apply (x y : H) (T : H →L[ℂ] H) :
-    innerApplyCLMFlip x y T = inner ℂ (T y) x := by
-  simp [innerApplyCLMFlip, inner_conj_symm]
-
 /-! ### 2-positivity is closed under pointwise limits -/
 
 omit [CompleteSpace H] in
@@ -600,53 +599,76 @@ open MeasureTheory
 
 variable {α : Type*} [MeasurableSpace α] {μ : Measure α}
 
-/-- **2-positivity passes to Bochner integrals.**  Taking `μ` to be `volume.restrict (Ioi 0)`
-and `F t` a weighted sandwich gives the integral form of route (c); see
-`norm_map_le_of_eq_integral_sandwich`. -/
-theorem isTwoPositive_of_eq_integral {F : α → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)}
-    (hF : ∀ t, IsTwoPositive (F t))
-    (hint : ∀ V : H →L[ℂ] H, Integrable (fun t => F t V) μ)
-    (hΦ : ∀ V, Φ V = ∫ t, F t V ∂μ) : IsTwoPositive Φ := by
+omit [CompleteSpace H] in
+/-- **2-positivity passes to weak integrals.**  If the matrix elements of `Φ` are the
+integrals of the matrix elements of a family of 2-positive maps `F t`, then `Φ` is 2-positive.
+**This is the version to reach for.**  Its Bochner counterpart
+`isTwoPositive_of_eq_integral` asks for `Integrable (fun t => F t V) μ` *in the operator norm
+of `ℬ(H)`*, which a merely strongly continuous family cannot supply: for a `C₀`-semigroup `P`,
+`t ↦ (P t)⋆ V (P t)` need not even be norm measurable, the operator-norm topology on `ℬ(H)`
+not being separable.  The weak hypothesis below is all the proof ever used, and it is what the
+dual of a resolvent — a weak-⋆ integral, not a Bochner integral — actually satisfies.
+`isTwoPositive_of_eq_integral` is deduced from it. -/
+theorem isTwoPositive_of_inner_eq_integral
+    {F : α → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)} (hF : ∀ t, IsTwoPositive (F t))
+    (hint : ∀ (W : H →L[ℂ] H) (x y : H), Integrable (fun t => inner ℂ x (F t W y)) μ)
+    (hΦ : ∀ (W : H →L[ℂ] H) (x y : H),
+      inner ℂ x (Φ W y) = ∫ t, inner ℂ x (F t W y) ∂μ) :
+    IsTwoPositive Φ := by
   intro X Y Z hXYZ u v
-  have k1 : inner ℂ u ((Φ X) u) = ∫ t, inner ℂ u ((F t X) u) ∂μ := by
-    rw [hΦ]; exact ((innerApplyCLM u u).integral_comp_comm (hint X)).symm
-  have k2 : inner ℂ u ((Φ Y) v) = ∫ t, inner ℂ u ((F t Y) v) ∂μ := by
-    rw [hΦ]; exact ((innerApplyCLM u v).integral_comp_comm (hint Y)).symm
-  have k3 : inner ℂ ((Φ Y) v) u = ∫ t, inner ℂ ((F t Y) v) u ∂μ := by
-    rw [hΦ]
-    simpa using ((innerApplyCLMFlip u v).integral_comp_comm (hint Y)).symm
-  have k4 : inner ℂ v ((Φ Z) v) = ∫ t, inner ℂ v ((F t Z) v) ∂μ := by
-    rw [hΦ]; exact ((innerApplyCLM v v).integral_comp_comm (hint Z)).symm
-  have i1 : Integrable (fun t => inner ℂ u ((F t X) u)) μ :=
-    (innerApplyCLM u u).integrable_comp (hint X)
-  have i2 : Integrable (fun t => inner ℂ u ((F t Y) v)) μ :=
-    (innerApplyCLM u v).integrable_comp (hint Y)
-  have i3 : Integrable (fun t => inner ℂ ((F t Y) v) u) μ := by
-    simpa using (innerApplyCLMFlip u v).integrable_comp (hint Y)
-  have i4 : Integrable (fun t => inner ℂ v ((F t Z) v)) μ :=
-    (innerApplyCLM v v).integrable_comp (hint Z)
-  have hsplit : ∫ t, inner ℂ u ((F t X) u) ∂μ + ∫ t, inner ℂ u ((F t Y) v) ∂μ
-      + ∫ t, inner ℂ ((F t Y) v) u ∂μ + ∫ t, inner ℂ v ((F t Z) v) ∂μ
-      = ∫ t, (inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
-          + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v)) ∂μ := by
-    have j2 : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)) μ := i1.add i2
-    have j3 : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
-        + inner ℂ ((F t Y) v) u) μ := j2.add i3
+  have hconj : ∀ (W : H →L[ℂ] H) (x y : H),
+      inner ℂ (Φ W y) x = ∫ t, inner ℂ (F t W y) x ∂μ := by
+    intro W x y
+    have h1 : inner ℂ (Φ W y) x = (starRingEnd ℂ) (inner ℂ x (Φ W y)) :=
+      (inner_conj_symm (𝕜 := ℂ) (Φ W y) x).symm
+    rw [h1, hΦ W x y, ← integral_conj]
+    exact integral_congr_ae (.of_forall fun t => inner_conj_symm (𝕜 := ℂ) (F t W y) x)
+  rw [hΦ X u u, hΦ Y u v, hconj Y u v, hΦ Z v v]
+  have i1 := hint X u u
+  have i2 := hint Y u v
+  have i3 : Integrable (fun t => inner ℂ (F t Y v) u) μ := by
+    have h := (Complex.conjCLE.toContinuousLinearMap).integrable_comp (hint Y u v)
+    refine h.congr (.of_forall fun t => ?_)
+    simp
+  have i4 := hint Z v v
+  have j2 : Integrable (fun t => inner ℂ u (F t X u) + inner ℂ u (F t Y v)) μ := i1.add i2
+  have j3 : Integrable (fun t => inner ℂ u (F t X u) + inner ℂ u (F t Y v)
+      + inner ℂ (F t Y v) u) μ := j2.add i3
+  have hsplit : (∫ t, inner ℂ u (F t X u) ∂μ) + (∫ t, inner ℂ u (F t Y v) ∂μ)
+      + (∫ t, inner ℂ (F t Y v) u ∂μ) + (∫ t, inner ℂ v (F t Z v) ∂μ)
+      = ∫ t, (inner ℂ u (F t X u) + inner ℂ u (F t Y v)
+          + inner ℂ (F t Y v) u + inner ℂ v (F t Z v)) ∂μ := by
     rw [integral_add j3 i4, integral_add j2 i3, integral_add i1 i2]
-  rw [k1, k2, k3, k4, hsplit]
-  have hg : ∀ t, (0 : ℂ) ≤ inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
-      + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v) := fun t => hF t X Y Z hXYZ u v
-  have hgi : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
-      + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v)) μ := ((i1.add i2).add i3).add i4
+  rw [hsplit]
+  have hg : ∀ t, (0 : ℂ) ≤ inner ℂ u (F t X u) + inner ℂ u (F t Y v)
+      + inner ℂ (F t Y v) u + inner ℂ v (F t Z v) := fun t => hF t X Y Z hXYZ u v
+  have hgi : Integrable (fun t => inner ℂ u (F t X u) + inner ℂ u (F t Y v)
+      + inner ℂ (F t Y v) u + inner ℂ v (F t Z v)) μ := j3.add i4
   rw [RCLike.nonneg_iff]
   refine ⟨?_, ?_⟩
   · rw [← integral_re hgi]
     exact integral_nonneg fun t => (RCLike.nonneg_iff.1 (hg t)).1
   · rw [← integral_im hgi]
-    have hz : (fun t => RCLike.im (inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
-        + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v))) = fun _ => (0 : ℝ) :=
+    have hz : (fun t => RCLike.im (inner ℂ u (F t X u) + inner ℂ u (F t Y v)
+        + inner ℂ (F t Y v) u + inner ℂ v (F t Z v))) = fun _ => (0 : ℝ) :=
       funext fun t => (RCLike.nonneg_iff.1 (hg t)).2
     rw [hz, integral_zero]
+
+/-- **2-positivity passes to Bochner integrals.**  The special case of
+`isTwoPositive_of_inner_eq_integral` in which the operator-valued integral itself converges in
+the norm of `ℬ(H)`.  Taking `μ` to be `volume.restrict (Ioi 0)` and `F t` a weighted sandwich
+gives the integral form of route (c); see `norm_map_le_of_eq_integral_sandwich`.
+
+Beware that this hypothesis is strictly stronger than it looks: a strongly continuous family
+`F` does **not** satisfy it, so for the dual of a `C₀`-semigroup resolvent use
+`isTwoPositive_of_inner_eq_integral` directly. -/
+theorem isTwoPositive_of_eq_integral {F : α → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)}
+    (hF : ∀ t, IsTwoPositive (F t))
+    (hint : ∀ V : H →L[ℂ] H, Integrable (fun t => F t V) μ)
+    (hΦ : ∀ V, Φ V = ∫ t, F t V ∂μ) : IsTwoPositive Φ :=
+  isTwoPositive_of_inner_eq_integral hF
+    (fun W x y => (innerApplyCLM x y).integrable_comp (hint W))
+    (fun W x y => by rw [hΦ]; exact ((innerApplyCLM x y).integral_comp_comm (hint W)).symm)
 
 /-- **Route (c) for an integral of sandwiches.**  With `μ = volume.restrict (Ioi 0)` this is
 `Φ V = ∫ t in Ioi 0, w t • (A t)⋆ V (A t)`. -/
