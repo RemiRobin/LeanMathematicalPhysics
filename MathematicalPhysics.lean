@@ -52,6 +52,7 @@ import MathematicalPhysics.Bosonic.DriftSemigroup
 import MathematicalPhysics.Bosonic.SobolevResolvent
 import MathematicalPhysics.Bosonic.SobolevSemigroup
 import MathematicalPhysics.Bosonic.PositiveCore
+import MathematicalPhysics.Bosonic.SharpResolvent
 import MathematicalPhysics.Bosonic.SobolevSelfAdjoint
 import MathematicalPhysics.Bosonic.Theorem31
 import MathematicalPhysics.Bosonic.Theorem31Sa
