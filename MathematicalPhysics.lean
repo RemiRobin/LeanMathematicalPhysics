@@ -47,6 +47,7 @@ import MathematicalPhysics.Bosonic.Jordan
 import MathematicalPhysics.Bosonic.RelativeBound
 import MathematicalPhysics.Bosonic.DriftSemigroup
 import MathematicalPhysics.Bosonic.SobolevResolvent
+import MathematicalPhysics.Bosonic.SobolevSemigroup
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
