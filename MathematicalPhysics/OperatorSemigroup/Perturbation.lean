@@ -50,6 +50,7 @@ closability.
 * `Perturbation.norm_le_norm_sub` — `m(1-q) ‖x‖ ≤ ‖T x‖`.
 * `Perturbation.dense_range_sub` — **`T` has dense range**.
 * `Perturbation.isClosable_sub` — `T` is closable as soon as `C` is.
+* `Perturbation.isClosable_smul_sub` — closability is unchanged by `A ↦ lam - A`.
 * `LinearPMap.norm_le_norm_closure` / `LinearPMap.injective_closure_of_norm_le` — a *closable*
   operator bounded below has a closure that is bounded below by the same constant, hence
   injective.  **Mathlib gap**: `Mathlib/Topology/Algebra/Module/LinearPMap.lean` has no
@@ -155,31 +156,31 @@ theorem bijective_toEnd : Function.Bijective (toEnd C hCD) :=
     exact ⟨x, Subtype.ext (by rw [coe_toEnd, hx])⟩⟩
 
 /-- `C⁻¹ : D → D`, well defined because `C` is injective (being bounded below) and onto `D`. -/
-noncomputable def invEquiv (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+noncomputable def rightInvEquiv (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
     (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X)) :
     D ≃ₗ[𝕜] D :=
   LinearEquiv.ofBijective (toEnd C hCD) (bijective_toEnd hCD hm hbelow hsurj)
 
 include hm hbelow hsurj in
 theorem apply_invEquiv_symm (y : D) :
-    C ((invEquiv hCD hm hbelow hsurj).symm y) = (y : X) := by
-  have h : invEquiv hCD hm hbelow hsurj ((invEquiv hCD hm hbelow hsurj).symm y) = y :=
+    C ((rightInvEquiv hCD hm hbelow hsurj).symm y) = (y : X) := by
+  have h : rightInvEquiv hCD hm hbelow hsurj ((rightInvEquiv hCD hm hbelow hsurj).symm y) = y :=
     LinearEquiv.apply_symm_apply _ _
-  have h2 : ((invEquiv hCD hm hbelow hsurj ((invEquiv hCD hm hbelow hsurj).symm y) : D) : X)
-      = (y : X) := by rw [h]
-  rwa [invEquiv, LinearEquiv.ofBijective_apply, coe_toEnd] at h2
+  have h2 : ((rightInvEquiv hCD hm hbelow hsurj
+      ((rightInvEquiv hCD hm hbelow hsurj).symm y) : D) : X) = (y : X) := by rw [h]
+  rwa [rightInvEquiv, LinearEquiv.ofBijective_apply, coe_toEnd] at h2
 
 /-- `Φ = B ∘ C⁻¹ : D → X`, the composite whose bounded extension drives the whole argument. -/
 noncomputable def compInv (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
     (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X)) :
     D →ₗ[𝕜] X :=
-  B ∘ₗ (invEquiv hCD hm hbelow hsurj).symm.toLinearMap
+  B ∘ₗ (rightInvEquiv hCD hm hbelow hsurj).symm.toLinearMap
 
 include hm hbelow hsurj in
 /-- `Φ` is bounded by `q`, because `C (C⁻¹ y) = y`. -/
 theorem norm_compInv_le (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) (y : D) :
     ‖compInv B hCD hm hbelow hsurj y‖ ≤ q * ‖(y : X)‖ := by
-  have h := hsmall ((invEquiv hCD hm hbelow hsurj).symm y)
+  have h := hsmall ((rightInvEquiv hCD hm hbelow hsurj).symm y)
   rwa [apply_invEquiv_symm hCD hm hbelow hsurj y] at h
 
 theorem denseRange_subtypeL (hD : Dense (D : Set X)) :
@@ -286,10 +287,10 @@ theorem sub_eq_oneSubUnit_apply (x : D) :
   have hB : extendCompInv B hCD hm hbelow hsurj hsmall (C x) = B x := by
     have hy : C x = ((toEnd C hCD x : D) : X) := rfl
     rw [hy, extendCompInv_apply hCD hm hbelow hsurj hsmall hD]
-    have hsymm : (invEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x) = x := by
-      have hid : invEquiv hCD hm hbelow hsurj x = toEnd C hCD x := rfl
+    have hsymm : (rightInvEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x) = x := by
+      have hid : rightInvEquiv hCD hm hbelow hsurj x = toEnd C hCD x := rfl
       rw [← hid, LinearEquiv.symm_apply_apply]
-    change B ((invEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x)) = B x
+    change B ((rightInvEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x)) = B x
     rw [hsymm]
   have hval : (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X)
       = 1 - extendCompInv B hCD hm hbelow hsurj hsmall := Units.val_oneSub _ _
@@ -308,8 +309,8 @@ theorem dense_range_sub : Dense (Set.range fun x : D => C x - B x) := by
   have huw : u w = z := oneSubUnit_oneSubInv hCD hm hbelow hsurj hq0 hq1 hsmall hD z
   have hpos : (0 : ℝ) < ‖u‖ + 1 := by positivity
   obtain ⟨y, hyD, hy⟩ := hD.exists_dist_lt w (ε := r / (‖u‖ + 1)) (by positivity)
-  refine ⟨(invEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩, ?_⟩
-  have hCy : C ((invEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩) = y :=
+  refine ⟨(rightInvEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩, ?_⟩
+  have hCy : C ((rightInvEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩) = y :=
     apply_invEquiv_symm hCD hm hbelow hsurj ⟨y, hyD⟩
   rw [dist_eq_norm, sub_eq_oneSubUnit_apply hCD hm hbelow hsurj hq0 hq1 hsmall hD, hCy, ← hu]
   have hdiff : z - u y = u (w - y) := by rw [map_sub, huw]
@@ -392,5 +393,40 @@ theorem injective_closure_sub (hCcl : (⟨D, C⟩ : X →ₗ.[𝕜] X).IsClosabl
   exact norm_le_norm_sub hq1.le hbelow hsmall z
 
 end Main
+
+/-- **Closability is unchanged by subtracting the operator from a multiple of the identity**:
+if `A` with domain `D` is closable then so is `lam - A`.  This is what turns dissipativity of
+`𝓘` into closability of `λ - 𝓘` in the application. -/
+theorem isClosable_smul_sub {A : D →ₗ[𝕜] X} (lam : 𝕜)
+    (hA : (⟨D, A⟩ : X →ₗ.[𝕜] X).IsClosable) :
+    (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X).IsClosable := by
+  obtain ⟨g, hg⟩ := hA
+  refine ⟨(LinearPMap.graph
+      (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X)).topologicalClosure.toLinearPMap,
+    (Submodule.toLinearPMap_graph_eq _ ?_).symm⟩
+  rintro ⟨x, y⟩ hmem (hx : x = 0)
+  subst hx
+  change y = 0
+  have hmem' : ((0 : X), y) ∈ _root_.closure
+      ((LinearPMap.graph (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X)) : Set (X × X)) := hmem
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem'
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (0 : X)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 y) := (continuous_snd.tendsto _).comp hlim
+  have hcomb : Tendsto (fun n => lam • (p n).1 - (p n).2) atTop (𝓝 (lam • (0 : X) - y)) :=
+    (hfst.const_smul lam).sub hsnd
+  have hgraph : ∀ n, ((p n).1, lam • (p n).1 - (p n).2)
+      ∈ (LinearPMap.graph (⟨D, A⟩ : X →ₗ.[𝕜] X) : Set (X × X)) := by
+    intro n
+    obtain ⟨t, ht1, ht2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+    have ht2' : lam • (t : X) - A t = (p n).2 := ht2
+    have hrw : lam • (p n).1 - (p n).2 = A t := by rw [← ht1, ← ht2']; abel
+    rw [hrw, ← ht1]
+    exact (⟨D, A⟩ : X →ₗ.[𝕜] X).mem_graph t
+  have hmemg : ((0 : X), lam • (0 : X) - y) ∈ g.graph := by
+    rw [← hg]
+    exact mem_closure_of_tendsto (hfst.prodMk_nhds hcomb) (Eventually.of_forall hgraph)
+  have hzero : lam • (0 : X) - y = 0 := g.graph_fst_eq_zero_snd hmemg rfl
+  rw [smul_zero, zero_sub, neg_eq_zero] at hzero
+  exact hzero
 
 end Perturbation
