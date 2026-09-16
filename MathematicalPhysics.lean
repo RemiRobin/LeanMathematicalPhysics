@@ -42,6 +42,7 @@ import MathematicalPhysics.Bosonic.Drift
 import MathematicalPhysics.Bosonic.Dissipativity
 import MathematicalPhysics.Bosonic.Regulariser
 import MathematicalPhysics.Bosonic.MomentConsequences
+import MathematicalPhysics.Bosonic.Jordan
 import MathematicalPhysics.Bosonic.RelativeBound
 import MathematicalPhysics.Bosonic.DriftSemigroup
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
