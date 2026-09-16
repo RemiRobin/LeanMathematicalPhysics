@@ -22,6 +22,7 @@ import MathematicalPhysics.TraceClass.Trace
 import MathematicalPhysics.TraceClass.Banach
 import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.TraceClass.Jordan
+import MathematicalPhysics.TraceClass.SelfAdjoint
 import MathematicalPhysics.TraceClass.Approx
 import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.QuantumSemigroup.Markov
@@ -49,6 +50,7 @@ import MathematicalPhysics.Bosonic.DriftSemigroup
 import MathematicalPhysics.Bosonic.SobolevResolvent
 import MathematicalPhysics.Bosonic.SobolevSemigroup
 import MathematicalPhysics.Bosonic.PositiveCore
+import MathematicalPhysics.Bosonic.SobolevSelfAdjoint
 import MathematicalPhysics.Bosonic.Theorem31
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
