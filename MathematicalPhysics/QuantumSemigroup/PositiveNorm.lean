@@ -58,6 +58,13 @@ the weighted integral over `Ioi 0`.
 * `IsTwoPositive.norm_map_le`, `IsTwoPositive.opNorm_eq_norm_map_one`.
 * `isTwoPositive_of_eq_sum_sandwich`, `norm_map_le_of_eq_sum_sandwich`.
 * `isTwoPositive_of_eq_integral`, `norm_map_le_of_eq_integral_sandwich`.
+* **The algebra of 2-positivity**: `IsTwoPositive.comp`, `isTwoPositive_one`,
+  `IsTwoPositive.add`, `IsTwoPositive.sum`, `IsTwoPositive.smul_of_nonneg`,
+  `IsTwoPositive.pow` and `isTwoPositive_of_tendsto`.  `IsPosForm` is a *non-strict*
+  inequality between four matrix elements, so each of these is that inequality for sums,
+  scalar multiples or limits, and nothing more.  They are what a norm-convergent Neumann
+  series of composites needs; `MathematicalPhysics/TraceClass/Duality.lean` transports them
+  through `TraceClassOp.dualMapL`.
 
 ## Flagged for a better home
 
@@ -389,6 +396,72 @@ theorem opNorm_eq_norm_map_one [Nontrivial H] (h : IsTwoPositive Φ) : ‖Φ‖ 
 
 end IsTwoPositive
 
+/-! ### The algebra of 2-positivity
+
+`IsPosForm` is a *non-strict* inequality between matrix elements, so the set of 2-positive
+maps is a closed convex cone stable under composition: every proof in this section is the
+corresponding statement about the four matrix elements, and nothing else.  These are the
+facts a Neumann series of composites needs; they are transported to dual maps in
+`MathematicalPhysics/TraceClass/Duality.lean`. -/
+
+omit [CompleteSpace H] in
+/-- A sum of two positive `2 × 2` operator matrices is positive. -/
+theorem IsPosForm.add {X' Y' Z' : H →L[ℂ] H} (h : IsPosForm X Y Z) (h' : IsPosForm X' Y' Z') :
+    IsPosForm (X + X') (Y + Y') (Z + Z') := by
+  intro u v
+  have e : inner ℂ u ((X + X') u) + inner ℂ u ((Y + Y') v) + inner ℂ ((Y + Y') v) u
+      + inner ℂ v ((Z + Z') v)
+      = (inner ℂ u (X u) + inner ℂ u (Y v) + inner ℂ (Y v) u + inner ℂ v (Z v))
+        + (inner ℂ u (X' u) + inner ℂ u (Y' v) + inner ℂ (Y' v) u + inner ℂ v (Z' v)) := by
+    simp only [add_apply, inner_add_right, inner_add_left]
+    ring
+  rw [e]
+  exact add_nonneg (h u v) (h' u v)
+
+omit [CompleteSpace H] in
+/-- A finite sum of positive `2 × 2` operator matrices is positive. -/
+theorem IsPosForm.sum {κ : Type*} {s : Finset κ} {X Y Z : κ → H →L[ℂ] H}
+    (h : ∀ i ∈ s, IsPosForm (X i) (Y i) (Z i)) :
+    IsPosForm (∑ i ∈ s, X i) (∑ i ∈ s, Y i) (∑ i ∈ s, Z i) := by
+  intro u v
+  simp only [sum_apply, inner_sum, sum_inner]
+  rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  exact Finset.sum_nonneg fun i hi => h i hi u v
+
+omit [CompleteSpace H] in
+/-- **2-positivity is stable under composition.**  `(Φ ∘L Ψ) W = Φ (Ψ W)`, so the image of a
+positive `2 × 2` matrix is obtained by applying `Ψ` and then `Φ`. -/
+theorem IsTwoPositive.comp {Ψ : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)} (hΦ : IsTwoPositive Φ)
+    (hΨ : IsTwoPositive Ψ) : IsTwoPositive (Φ ∘L Ψ) :=
+  fun X Y Z h => hΦ (Ψ X) (Ψ Y) (Ψ Z) (hΨ X Y Z h)
+
+omit [CompleteSpace H] in
+/-- **The identity is 2-positive.** -/
+theorem isTwoPositive_one : IsTwoPositive (1 : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)) :=
+  fun _ _ _ h => h
+
+/-- **2-positivity is stable under addition.** -/
+theorem IsTwoPositive.add {Ψ : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)} (hΦ : IsTwoPositive Φ)
+    (hΨ : IsTwoPositive Ψ) : IsTwoPositive (Φ + Ψ) :=
+  fun X Y Z h => (hΦ X Y Z h).add (hΨ X Y Z h)
+
+/-- **2-positivity is stable under finite sums.** -/
+theorem IsTwoPositive.sum {κ : Type*} {s : Finset κ}
+    {Φ : κ → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)} (h : ∀ i ∈ s, IsTwoPositive (Φ i)) :
+    IsTwoPositive (∑ i ∈ s, Φ i) := by
+  intro X Y Z hXYZ
+  have e : ∀ W : H →L[ℂ] H, (∑ i ∈ s, Φ i) W = ∑ i ∈ s, Φ i W := fun W => by
+    simp only [sum_apply]
+  rw [e X, e Y, e Z]
+  exact IsPosForm.sum fun i hi => h i hi X Y Z hXYZ
+
+/-- **Iterates of a 2-positive map are 2-positive.** -/
+theorem IsTwoPositive.pow (hΦ : IsTwoPositive Φ) : ∀ n : ℕ, IsTwoPositive (Φ ^ n)
+  | 0 => by rw [pow_zero]; exact isTwoPositive_one
+  | n + 1 => by
+      rw [pow_succ, ContinuousLinearMap.mul_def]
+      exact (hΦ.pow n).comp hΦ
+
 /-! ### Sums of sandwiches are 2-positive -/
 
 variable {ι : Type*}
@@ -460,11 +533,7 @@ theorem IsTwoPositive.smul_of_nonneg (h : IsTwoPositive Φ) {r : ℝ} (hr : 0 �
   rw [e, e, e', e, ← mul_add, ← mul_add, ← mul_add]
   exact mul_nonneg (Complex.zero_le_real.2 hr) hsum
 
-section Integral
-
-open MeasureTheory
-
-variable {α : Type*} [MeasurableSpace α] {μ : Measure α}
+/-! ### The matrix-element functionals -/
 
 /-- The form `T ↦ ⟪x, T y⟫` as a continuous linear functional on `ℬ(H)`. -/
 noncomputable def innerApplyCLM (x y : H) : (H →L[ℂ] H) →L[ℂ] ℂ :=
@@ -484,6 +553,52 @@ omit [CompleteSpace H] in
 lemma innerApplyCLMFlip_apply (x y : H) (T : H →L[ℂ] H) :
     innerApplyCLMFlip x y T = inner ℂ (T y) x := by
   simp [innerApplyCLMFlip, inner_conj_symm]
+
+/-! ### 2-positivity is closed under pointwise limits -/
+
+omit [CompleteSpace H] in
+/-- **2-positivity passes to pointwise limits.**  `IsPosForm` is a *non-strict* inequality
+between matrix elements, and each matrix element `T ↦ ⟪x, T y⟫` is continuous on `ℬ(H)`; so
+the defining inequalities of `IsPosForm (Φ X) (Φ Y) (Φ Z)` are limits of the corresponding
+inequalities for `Φ n`.  Only convergence *at each point of `ℬ(H)`* is needed, not convergence
+in the operator norm of `ℬ(H) →L ℬ(H)`.
+
+This is the `ℬ(H)`-side mirror of `TraceClassOp.isTwoPositive_dualMapL_of_tendsto`. -/
+theorem isTwoPositive_of_tendsto {ι : Type*} {l : Filter ι} [l.NeBot]
+    {Φn : ι → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)} (hTwo : ∀ n, IsTwoPositive (Φn n))
+    (hconv : ∀ V : H →L[ℂ] H, Filter.Tendsto (fun n => Φn n V) l (nhds (Φ V))) :
+    IsTwoPositive Φ := by
+  intro X Y Z hXYZ u v
+  have hterm : ∀ (W : H →L[ℂ] H) (x y : H),
+      Filter.Tendsto (fun n => inner ℂ x (Φn n W y)) l (nhds (inner ℂ x (Φ W y))) := by
+    intro W x y
+    have h := ((innerApplyCLM x y).continuous.tendsto _).comp (hconv W)
+    simpa only [Function.comp_def, innerApplyCLM_apply] using h
+  have hconj : ∀ (W : H →L[ℂ] H) (x y : H),
+      Filter.Tendsto (fun n => inner ℂ (Φn n W y) x) l (nhds (inner ℂ (Φ W y) x)) := by
+    intro W x y
+    have h := (Complex.continuous_conj.tendsto _).comp (hterm W x y)
+    simpa only [Function.comp_def, inner_conj_symm] using h
+  have hsum : Filter.Tendsto (fun n => inner ℂ u (Φn n X u) + inner ℂ u (Φn n Y v)
+      + inner ℂ (Φn n Y v) u + inner ℂ v (Φn n Z v)) l
+      (nhds (inner ℂ u (Φ X u) + inner ℂ u (Φ Y v) + inner ℂ (Φ Y v) u
+        + inner ℂ v (Φ Z v))) :=
+    (((hterm X u u).add (hterm Y u v)).add (hconj Y u v)).add (hterm Z v v)
+  have hnn : ∀ n, (0 : ℂ) ≤ inner ℂ u (Φn n X u) + inner ℂ u (Φn n Y v)
+      + inner ℂ (Φn n Y v) u + inner ℂ v (Φn n Z v) := fun n => hTwo n X Y Z hXYZ u v
+  rw [RCLike.nonneg_iff]
+  constructor
+  · refine ge_of_tendsto ((Complex.continuous_re.tendsto _).comp hsum) ?_
+    filter_upwards with n using (RCLike.nonneg_iff.1 (hnn n)).1
+  · refine tendsto_nhds_unique ((Complex.continuous_im.tendsto _).comp hsum) ?_
+    refine Filter.Tendsto.congr' ?_ tendsto_const_nhds
+    filter_upwards with n using ((RCLike.nonneg_iff.1 (hnn n)).2).symm
+
+section Integral
+
+open MeasureTheory
+
+variable {α : Type*} [MeasurableSpace α] {μ : Measure α}
 
 /-- **2-positivity passes to Bochner integrals.**  Taking `μ` to be `volume.restrict (Ioi 0)`
 and `F t` a weighted sandwich gives the integral form of route (c); see
