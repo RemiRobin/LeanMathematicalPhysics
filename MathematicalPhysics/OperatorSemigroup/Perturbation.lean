@@ -3,6 +3,7 @@ Copyright (c) 2026 Rémi Robin. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
+import MathematicalPhysics.OperatorSemigroup.Core
 import MathematicalPhysics.OperatorSemigroup.Dissipative
 import Mathlib.Analysis.Normed.Operator.Extend
 import Mathlib.Analysis.SpecificLimits.Normed
@@ -51,6 +52,9 @@ closability.
 * `Perturbation.dense_range_sub` — **`T` has dense range**.
 * `Perturbation.isClosable_sub` — `T` is closable as soon as `C` is.
 * `Perturbation.isClosable_smul_sub` — closability is unchanged by `A ↦ lam - A`.
+* `LinearPMap.mem_closure_domain_of_smul_sub` — the closure of `lam - A` is `lam - A.closure`.
+* `LinearPMap.mem_closure_domain_of_norm_le` — if `‖B y‖ ≤ c₁ ‖y‖ + c₂ ‖A y‖` on the common
+  domain then `D(Ā) ⊆ D(B̄)`: a relatively bounded operator has the larger closure domain.
 * `LinearPMap.norm_le_norm_closure` / `LinearPMap.injective_closure_of_norm_le` — a *closable*
   operator bounded below has a closure that is bounded below by the same constant, hence
   injective.  **Mathlib gap**: `Mathlib/Topology/Algebra/Module/LinearPMap.lean` has no
@@ -498,3 +502,112 @@ theorem isClosable_smul_sub {A : D →ₗ[𝕜] X} (lam : 𝕜)
   exact hzero
 
 end Perturbation
+
+/-! ### Domains of closures -/
+
+namespace LinearPMap
+
+variable {𝕜 : Type*} [RCLike 𝕜] {X : Type*} [NormedAddCommGroup X] [NormedSpace 𝕜 X]
+
+/-- **The closure of `lam - A` is `lam - A.closure`**, in the form used downstream: every
+element of the domain of the closure of `lam - A` lies in the domain of the closure of `A`,
+with the expected value. -/
+theorem mem_closure_domain_of_smul_sub {D : Submodule 𝕜 X} {A B : D →ₗ[𝕜] X} (lam : 𝕜)
+    (hB : B = lam • D.subtype - A)
+    (hA : (⟨D, A⟩ : X →ₗ.[𝕜] X).IsClosable)
+    (u : (⟨D, B⟩ : X →ₗ.[𝕜] X).closure.domain) :
+    ∃ h : (u : X) ∈ (⟨D, A⟩ : X →ₗ.[𝕜] X).closure.domain,
+      (⟨D, A⟩ : X →ₗ.[𝕜] X).closure ⟨(u : X), h⟩
+        = lam • (u : X) - (⟨D, B⟩ : X →ₗ.[𝕜] X).closure u := by
+  subst hB
+  have hS : (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X).IsClosable :=
+    Perturbation.isClosable_smul_sub lam hA
+  have hp : ((u : X), (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X).closure u)
+      ∈ (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X).closure.graph :=
+    (LinearPMap.mem_graph_iff _).mpr ⟨u, rfl, rfl⟩
+  have hcont : Continuous (fun q : X × X => (q.1, lam • q.1 - q.2)) :=
+    continuous_fst.prodMk ((continuous_const.smul continuous_fst).sub continuous_snd)
+  have hmap : ∀ p ∈ (⟨D, lam • D.subtype - A⟩ : X →ₗ.[𝕜] X).graph,
+      (fun q : X × X => (q.1, lam • q.1 - q.2)) p ∈ (⟨D, A⟩ : X →ₗ.[𝕜] X).closure.graph := by
+    rintro q hq
+    obtain ⟨t, ht1, ht2⟩ := (LinearPMap.mem_graph_iff _).mp hq
+    have ht2' : lam • (t : X) - A t = q.2 := ht2
+    have he : (fun q : X × X => (q.1, lam • q.1 - q.2)) q = ((t : X), A t) := by
+      refine Prod.ext ht1.symm ?_
+      change lam • q.1 - q.2 = A t
+      rw [← ht1, ← ht2']
+      abel
+    rw [he]
+    exact LinearPMap.le_graph_of_le (⟨D, A⟩ : X →ₗ.[𝕜] X).le_closure
+      ((⟨D, A⟩ : X →ₗ.[𝕜] X).mem_graph t)
+  have hmem := mem_graph_of_mem_graph_closure
+    (fun q : X × X => (q.1, lam • q.1 - q.2)) hcont hS hA.closure_isClosed hmap hp
+  obtain ⟨v, hv1, hv2⟩ := (LinearPMap.mem_graph_iff _).mp hmem
+  have hv1' : (v : X) = (u : X) := hv1
+  refine ⟨hv1' ▸ v.2, ?_⟩
+  have hsub : (⟨(u : X), hv1' ▸ v.2⟩ : (⟨D, A⟩ : X →ₗ.[𝕜] X).closure.domain) = v :=
+    Subtype.ext hv1'.symm
+  rw [hsub]
+  exact hv2
+
+/-- **If `B` is bounded by `A` in the graph norm, then `D(Ā) ⊆ D(B̄)`.**
+
+A point of `D(Ā)` is a graph limit of points of the common domain `D`; along such a sequence
+`‖B(yₙ - yₘ)‖ ≤ c₁ ‖yₙ - yₘ‖ + c₂ ‖A(yₙ - yₘ)‖` forces `B yₙ` to be Cauchy, and its limit
+witnesses membership in `D(B̄)`. -/
+theorem mem_closure_domain_of_norm_le [CompleteSpace X] {D : Submodule 𝕜 X} {A B : D →ₗ[𝕜] X}
+    {c₁ c₂ : ℝ} (hc₁ : 0 ≤ c₁) (hc₂ : 0 ≤ c₂)
+    (hbd : ∀ y : D, ‖B y‖ ≤ c₁ * ‖(y : X)‖ + c₂ * ‖A y‖)
+    (hA : (⟨D, A⟩ : X →ₗ.[𝕜] X).IsClosable)
+    (hB : (⟨D, B⟩ : X →ₗ.[𝕜] X).IsClosable)
+    (u : (⟨D, A⟩ : X →ₗ.[𝕜] X).closure.domain) :
+    (u : X) ∈ (⟨D, B⟩ : X →ₗ.[𝕜] X).closure.domain := by
+  have hp : ((u : X), (⟨D, A⟩ : X →ₗ.[𝕜] X).closure u)
+      ∈ (⟨D, A⟩ : X →ₗ.[𝕜] X).closure.graph :=
+    (LinearPMap.mem_graph_iff _).mpr ⟨u, rfl, rfl⟩
+  rw [← hA.graph_closure_eq_closure_graph] at hp
+  have hp' : ((u : X), (⟨D, A⟩ : X →ₗ.[𝕜] X).closure u)
+      ∈ _root_.closure ((⟨D, A⟩ : X →ₗ.[𝕜] X).graph : Set (X × X)) := hp
+  obtain ⟨q, hq, hqt⟩ := mem_closure_iff_seq_limit.mp hp'
+  have hex : ∀ n, ∃ z : D, (z : X) = (q n).1 ∧ A z = (q n).2 := fun n =>
+    (LinearPMap.mem_graph_iff (⟨D, A⟩ : X →ₗ.[𝕜] X)).mp (hq n)
+  choose y hy1 hy2 using hex
+  have hfst : Tendsto (fun n => ((y n : X))) atTop (𝓝 (u : X)) :=
+    ((continuous_fst.tendsto _).comp hqt).congr fun n => (hy1 n).symm
+  have hsnd : Tendsto (fun n => A (y n)) atTop
+      (𝓝 ((⟨D, A⟩ : X →ₗ.[𝕜] X).closure u)) :=
+    ((continuous_snd.tendsto _).comp hqt).congr fun n => (hy2 n).symm
+  have h1 := hfst.cauchySeq
+  have h2 := hsnd.cauchySeq
+  have hBcauchy : CauchySeq fun n => B (y n) := by
+    rw [Metric.cauchySeq_iff]
+    intro δ hδ
+    obtain ⟨N₁, hN₁⟩ := Metric.cauchySeq_iff.mp h1 (δ / (2 * (c₁ + 1))) (by positivity)
+    obtain ⟨N₂, hN₂⟩ := Metric.cauchySeq_iff.mp h2 (δ / (2 * (c₂ + 1))) (by positivity)
+    refine ⟨max N₁ N₂, fun m hm n hn => ?_⟩
+    have e1 := hN₁ m (le_of_max_le_left hm) n (le_of_max_le_left hn)
+    have e2 := hN₂ m (le_of_max_le_right hm) n (le_of_max_le_right hn)
+    rw [dist_eq_norm] at e1 e2 ⊢
+    have hkey : ‖B (y m) - B (y n)‖
+        ≤ c₁ * ‖((y m : X)) - ((y n : X))‖ + c₂ * ‖A (y m) - A (y n)‖ := by
+      have h := hbd (y m - y n)
+      have eB : B (y m - y n) = B (y m) - B (y n) := B.map_sub _ _
+      have eA : A (y m - y n) = A (y m) - A (y n) := A.map_sub _ _
+      have eC : ((y m - y n : D) : X) = ((y m : X)) - ((y n : X)) := rfl
+      rw [eB, eA, eC] at h
+      exact h
+    have hp1 : (0 : ℝ) < 2 * (c₁ + 1) := by positivity
+    have hp2 : (0 : ℝ) < 2 * (c₂ + 1) := by positivity
+    have h3 := mul_lt_mul_of_pos_right e1 hp1
+    have h4 := mul_lt_mul_of_pos_right e2 hp2
+    rw [div_mul_cancel₀ _ (ne_of_gt hp1)] at h3
+    rw [div_mul_cancel₀ _ (ne_of_gt hp2)] at h4
+    nlinarith [norm_nonneg (((y m : X)) - ((y n : X))), norm_nonneg (A (y m) - A (y n))]
+  obtain ⟨v, hv⟩ := cauchySeq_tendsto_of_complete hBcauchy
+  have hmem : ((u : X), v) ∈ (⟨D, B⟩ : X →ₗ.[𝕜] X).graph.topologicalClosure := by
+    refine mem_closure_of_tendsto (hfst.prodMk_nhds hv) (Eventually.of_forall fun n => ?_)
+    exact (LinearPMap.mem_graph_iff (⟨D, B⟩ : X →ₗ.[𝕜] X)).mpr ⟨y n, rfl, rfl⟩
+  rw [hB.graph_closure_eq_closure_graph] at hmem
+  exact LinearPMap.mem_domain_iff.mpr ⟨v, hmem⟩
+
+end LinearPMap

@@ -33,14 +33,20 @@ What is *not* in Mathlib, and what this file adds, is the interaction with the t
   contraction.
 * `TraceClassOp.posPart`, `TraceClassOp.negPart`,
   `TraceClassOp.norm_eq_trace_posPart_add_trace_negPart` — the same, bundled.
-* `TraceClassOp.realPart`, `TraceClassOp.imagPart` — the Cartesian decomposition
-  `T = A + i B` into self-adjoint parts, with `‖A‖₁ ≤ ‖T‖₁` and `‖B‖₁ ≤ ‖T‖₁`.
+* `TraceClassOp.norm_realPart_le`, `TraceClassOp.norm_imagPart_le` — the Cartesian
+  decomposition `T = A + i B` into self-adjoint parts is Mathlib's `ℜ`/`ℑ` (`realPart`,
+  `imaginaryPart`) once `StarModule ℂ (TraceClassOp H)` is in scope; what is proved here is
+  `‖A‖₁ ≤ ‖T‖₁` and `‖B‖₁ ≤ ‖T‖₁`.
 
 ## API added to `TraceClassOp`
 
 `𝓢¹(H)` had no `star` before this file.  We add a `StarAddMonoid (TraceClassOp H)` instance
-(the adjoint, which is trace-norm isometric by `traceNorm_star`) together with `toCLM_star`
-and `TraceClassOp.norm_star`; the Cartesian decomposition needs it.
+(the adjoint, which is trace-norm isometric by `traceNorm_star`) together with `toCLM_star`,
+`TraceClassOp.norm_star`, conjugate homogeneity (`TraceClassOp.star_smul_complex`, whence the
+`StarModule ℂ`, `StarModule ℝ` and `NormedStarGroup` instances) and the action on the rank-one
+operators (`star_rankOneTC`, `TraceClassOp.star_mkRankOne`).  The Cartesian decomposition needs
+all of it, and so does `TraceClass/SelfAdjoint.lean`, which builds `selfAdjoint (TraceClassOp H)`
+on top of these instances.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -165,6 +171,36 @@ noncomputable instance : StarAddMonoid (TraceClassOp H) where
 theorem norm_star (T : TraceClassOp H) : ‖star T‖ = ‖T‖ := by
   rw [norm_def, norm_def, toCLM_star, traceNorm_star]
 
+/-- **`(c T)⋆ = c̅ T⋆`**: the adjoint is conjugate linear on `𝓢¹(H)`.  This is the missing half
+of the `StarAddMonoid` structure, and it is what Mathlib's `selfAdjoint` needs to be a
+module. -/
+theorem star_smul_complex (c : ℂ) (T : TraceClassOp H) :
+    star (c • T) = (starRingEnd ℂ) c • star T :=
+  toCLM_injective <| by
+    rw [toCLM_star, toCLM_smul, toCLM_smul, toCLM_star, star_smul]
+    rfl
+
+/-- `𝓢¹(H)` is a **star module over `ℂ`**: this is `star_smul_complex`. -/
+instance : StarModule ℂ (TraceClassOp H) := ⟨star_smul_complex⟩
+
+/-- `𝓢¹(H)` is a **star module over `ℝ`**, where `star` acts trivially on scalars.  This is the
+instance `selfAdjoint (TraceClassOp H)` needs to carry a real vector space structure. -/
+instance : StarModule ℝ (TraceClassOp H) :=
+  ⟨fun r T => toCLM_injective <| by
+    rw [toCLM_star, toCLM_real_smul, toCLM_real_smul, toCLM_star, star_smul]⟩
+
+/-- `𝓢¹(H)` is a **normed star group**: `TraceClassOp.norm_star` says `star` is isometric. -/
+instance : NormedStarGroup (TraceClassOp H) := ⟨fun T => (norm_star T).le⟩
+
+/-- `star |bₘ⟩⟨bₙ| = |bₙ⟩⟨bₘ|`: the adjoint transposes the matrix units of a Hilbert basis. -/
+theorem _root_.star_rankOneTC (b : HilbertBasis ι ℂ H) (m n : ι) :
+    star (rankOneTC b m n) = rankOneTC b n m :=
+  toCLM_injective <| by rw [toCLM_star, toCLM_rankOneTC, toCLM_rankOneTC, star_rankOne]
+
+/-- `star |x⟩⟨y| = |y⟩⟨x|` in `𝓢¹(H)`: `star_rankOneTC` for arbitrary vectors. -/
+theorem star_mkRankOne (y x : H) : star (mkRankOne y x) = mkRankOne x y :=
+  toCLM_injective <| by rw [toCLM_star, toCLM_mkRankOne, toCLM_mkRankOne, star_rankOne]
+
 /-! ### The bundled Jordan decomposition -/
 
 /-- The **positive part** of `T ∈ 𝓢¹(H)`.  Total: for non-self-adjoint `T` it is `0`. -/
@@ -223,60 +259,53 @@ theorem norm_eq_trace_posPart_add_trace_negPart {T : TraceClassOp H}
 
 /-! ### The Cartesian decomposition `T = A + i B` -/
 
-/-- The **real part** `A = (T + T⋆)/2` of `T ∈ 𝓢¹(H)`; it is self-adjoint. -/
-noncomputable def realPart (T : TraceClassOp H) : TraceClassOp H := (2⁻¹ : ℂ) • (T + star T)
-
-/-- The **imaginary part** `B = (T - T⋆)/(2i)` of `T ∈ 𝓢¹(H)`; it is self-adjoint. -/
-noncomputable def imagPart (T : TraceClassOp H) : TraceClassOp H :=
-  ((2 * Complex.I)⁻¹ : ℂ) • (T - star T)
+/-! With the `StarModule ℂ` instance above, **Mathlib's `ℜ` and `ℑ` apply to `𝓢¹(H)`
+verbatim**: `realPart T = (T + T⋆)/2` and `imaginaryPart T = (T - T⋆)/(2i)`, both landing in
+`selfAdjoint (TraceClassOp H)`, with `realPart_add_I_smul_imaginaryPart : ℜ T + i ℑ T = T`.
+This file adds only what Mathlib does not have: the readings through `toCLM` and the two
+trace-norm bounds `‖ℜ T‖₁ ≤ ‖T‖₁`, `‖ℑ T‖₁ ≤ ‖T‖₁`. -/
 
 @[simp] theorem toCLM_realPart (T : TraceClassOp H) :
-    T.realPart.toCLM = (2⁻¹ : ℂ) • (T.toCLM + star T.toCLM) := rfl
+    ((_root_.realPart T : TraceClassOp H)).toCLM
+      = (2 : ℝ)⁻¹ • (T.toCLM + star T.toCLM) := by
+  rw [realPart_apply_coe, toCLM_real_smul, toCLM_add, toCLM_star]
 
 @[simp] theorem toCLM_imagPart (T : TraceClassOp H) :
-    T.imagPart.toCLM = ((2 * Complex.I)⁻¹ : ℂ) • (T.toCLM - star T.toCLM) := rfl
+    ((_root_.imaginaryPart T : TraceClassOp H)).toCLM
+      = -Complex.I • (2 : ℝ)⁻¹ • (T.toCLM - star T.toCLM) := by
+  rw [imaginaryPart_apply_coe, toCLM_smul, toCLM_real_smul, toCLM_sub, toCLM_star]
 
-theorem isSelfAdjoint_realPart (T : TraceClassOp H) : IsSelfAdjoint T.realPart.toCLM := by
-  have hc : star (2⁻¹ : ℂ) = (2⁻¹ : ℂ) := by simp
-  rw [IsSelfAdjoint, toCLM_realPart, star_smul, star_add, star_star, hc]
-  module
+/-- The underlying operator of `ℜ T` is self-adjoint: `star` on `𝓢¹(H)` is the adjoint. -/
+theorem isSelfAdjoint_realPart (T : TraceClassOp H) :
+    IsSelfAdjoint ((_root_.realPart T : TraceClassOp H)).toCLM := by
+  have h := congrArg toCLM (_root_.realPart T).2.star_eq
+  rwa [toCLM_star] at h
 
-theorem isSelfAdjoint_imagPart (T : TraceClassOp H) : IsSelfAdjoint T.imagPart.toCLM := by
-  have hc : star ((2 * Complex.I)⁻¹ : ℂ) = -((2 * Complex.I)⁻¹) := by simp
-  rw [IsSelfAdjoint, toCLM_imagPart, star_smul, star_sub, star_star, hc]
-  module
+/-- The underlying operator of `ℑ T` is self-adjoint. -/
+theorem isSelfAdjoint_imagPart (T : TraceClassOp H) :
+    IsSelfAdjoint ((_root_.imaginaryPart T : TraceClassOp H)).toCLM := by
+  have h := congrArg toCLM (_root_.imaginaryPart T).2.star_eq
+  rwa [toCLM_star] at h
 
-/-- **`T = A + i B`**, the Cartesian decomposition of a trace-class operator into self-adjoint
-parts. -/
-theorem realPart_add_I_smul_imagPart (T : TraceClassOp H) :
-    T.realPart + Complex.I • T.imagPart = T := by
-  have hI : Complex.I * ((2 * Complex.I)⁻¹ : ℂ) = (2⁻¹ : ℂ) := by
-    rw [mul_inv, ← mul_assoc, mul_comm Complex.I (2 : ℂ)⁻¹, mul_assoc,
-      mul_inv_cancel₀ Complex.I_ne_zero, mul_one]
-  rw [realPart, imagPart, smul_smul, hI, ← smul_add]
-  have hsum : T + star T + (T - star T) = (2 : ℂ) • T := by
-    rw [two_smul]; abel
-  rw [hsum, smul_smul]
-  norm_num
-
-/-- **`‖A‖₁ ≤ ‖T‖₁`** for `A = (T + T⋆)/2`: the adjoint is an isometry (`norm_star`). -/
-theorem norm_realPart_le (T : TraceClassOp H) : ‖T.realPart‖ ≤ ‖T‖ := by
+/-- **`‖ℜ T‖₁ ≤ ‖T‖₁`** for `ℜ T = (T + T⋆)/2`: the adjoint is an isometry (`norm_star`). -/
+theorem norm_realPart_le (T : TraceClassOp H) :
+    ‖(_root_.realPart T : TraceClassOp H)‖ ≤ ‖T‖ := by
   have h : ‖T + star T‖ ≤ ‖T‖ + ‖T‖ := by
     refine (norm_add_le _ _).trans_eq ?_
     rw [norm_star]
-  have hc : ‖(2⁻¹ : ℂ)‖ = 2⁻¹ := by norm_num
-  rw [realPart, norm_smul, hc]
+  rw [realPart_apply_coe, norm_smul, Real.norm_eq_abs,
+    abs_of_nonneg (by norm_num : (0 : ℝ) ≤ (2 : ℝ)⁻¹)]
   linarith
 
-/-- **`‖B‖₁ ≤ ‖T‖₁`** for `B = (T - T⋆)/(2i)`. -/
-theorem norm_imagPart_le (T : TraceClassOp H) : ‖T.imagPart‖ ≤ ‖T‖ := by
+/-- **`‖ℑ T‖₁ ≤ ‖T‖₁`** for `ℑ T = (T - T⋆)/(2i)`. -/
+theorem norm_imagPart_le (T : TraceClassOp H) :
+    ‖(_root_.imaginaryPart T : TraceClassOp H)‖ ≤ ‖T‖ := by
   have h : ‖T - star T‖ ≤ ‖T‖ + ‖T‖ := by
     refine (norm_sub_le _ _).trans_eq ?_
     rw [norm_star]
-  have hc : ‖((2 * Complex.I)⁻¹ : ℂ)‖ = 2⁻¹ := by
-    rw [norm_inv, norm_mul, Complex.norm_I, mul_one]
-    norm_num
-  rw [imagPart, norm_smul, hc]
+  have hc : ‖(-Complex.I : ℂ)‖ = 1 := by simp
+  rw [imaginaryPart_apply_coe, norm_smul, norm_smul, hc, Real.norm_eq_abs,
+    abs_of_nonneg (by norm_num : (0 : ℝ) ≤ (2 : ℝ)⁻¹)]
   linarith
 
 end TraceClassOp

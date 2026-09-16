@@ -19,6 +19,9 @@ of Engel–Nagel, *One-Parameter Semigroups for Linear Evolution Equations*.
 
 * `LinearPMap.hasCore_of_graph_le` — a criterion for a core in terms of graphs: for a closed
   operator it suffices that the whole graph lie in the closure of the graph of the restriction.
+* `LinearPMap.mem_graph_of_mem_graph_closure` — a continuous map carrying the graph of `A` into
+  the graph of a *closed* `B` carries the graph of `A.closure` there too.
+* `LinearPMap.snd_eq_of_mem_graph` — the graph of a partial map is the graph of a function.
 * `C0Semigroup.graphClosure` — the graph-norm closure of `D`, as a closed subspace of `E × E`.
 * `C0Semigroup.mem_graphClosure_average` — the heart of the matter: for *every* `x : E` and every
   `t > 0`, the pair `(t⁻¹ ∫₀ᵗ T s x ds, t⁻¹ (T t x - x))` lies in `graphClosure`.
@@ -62,6 +65,38 @@ theorem hasCore_of_graph_le {f : E →ₗ.[𝕜] E} (hf : f.IsClosed) {S : Submo
   rw [← hres.graph_closure_eq_closure_graph]
   exact le_antisymm (Submodule.topologicalClosure_minimal _
     (LinearPMap.le_graph_of_le LinearPMap.domRestrict_le) hf) hle
+
+/-- The graph of a partial map is the graph of a *function*: two points of the graph with the
+same first coordinate have the same second coordinate. -/
+theorem snd_eq_of_mem_graph {f : E →ₗ.[𝕜] E} {a c₁ c₂ : E} (h1 : (a, c₁) ∈ f.graph)
+    (h2 : (a, c₂) ∈ f.graph) : c₁ = c₂ := by
+  obtain ⟨z₁, hz₁, hv₁⟩ := (LinearPMap.mem_graph_iff f).mp h1
+  obtain ⟨z₂, hz₂, hv₂⟩ := (LinearPMap.mem_graph_iff f).mp h2
+  have hz : z₁ = z₂ := Subtype.ext ((hz₁ : (z₁ : E) = a).trans (hz₂ : (z₂ : E) = a).symm)
+  have e1 : f z₁ = c₁ := hv₁
+  have e2 : f z₂ = c₂ := hv₂
+  rw [← e1, ← e2, hz]
+
+section Intertwine
+
+variable {X : Type*} [NormedAddCommGroup X] [NormedSpace 𝕜 X]
+variable {Y : Type*} [NormedAddCommGroup Y] [NormedSpace 𝕜 Y]
+
+/-- **A continuous map that carries the graph of `A` into the graph of a *closed* `B` carries
+the graph of `A.closure` there too** — the graph of the closure being the topological closure
+of the graph. -/
+theorem mem_graph_of_mem_graph_closure {A : X →ₗ.[𝕜] X} {B : Y →ₗ.[𝕜] Y} (F : X × X → Y × Y)
+    (hF : Continuous F) (hA : A.IsClosable) (hB : B.IsClosed)
+    (hmap : ∀ p ∈ A.graph, F p ∈ B.graph)
+    {p : X × X} (hp : p ∈ A.closure.graph) : F p ∈ B.graph := by
+  rw [← hA.graph_closure_eq_closure_graph] at hp
+  have h1 : F p ∈ _root_.closure (F '' (A.graph : Set (X × X))) :=
+    image_closure_subset_closure_image hF (mem_image_of_mem _ hp)
+  refine _root_.closure_minimal ?_ hB h1
+  rintro _ ⟨q, hq, rfl⟩
+  exact hmap q hq
+
+end Intertwine
 
 end LinearPMap
 

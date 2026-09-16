@@ -100,20 +100,22 @@ theorem trace_posPart_add_trace_negPart_apply (htr : IsTracePreserving Φ)
 
 /-- **`‖Φ T‖₁ ≤ 2 ‖T‖₁` for every trace-class `T`.**
 
-Split `T = A + i B` into self-adjoint parts (`TraceClassOp.realPart_add_I_smul_imagPart`),
+Split `T = A + i B` into self-adjoint parts (`realPart_add_I_smul_imaginaryPart`),
 each of trace norm at most `‖T‖₁`, and apply the self-adjoint bound to each.  The constant `2`
 is what this argument costs; see the module docstring for why `1` needs 2-positivity. -/
 theorem norm_apply_le_two_mul (hpos : IsPositivityPreserving Φ) (htr : IsTracePreserving Φ)
     (T : TraceClassOp H) : ‖Φ T‖ ≤ 2 * ‖T‖ := by
-  have e : Φ (T.realPart + Complex.I • T.imagPart) =
-      Φ T.realPart + Complex.I • Φ T.imagPart := by simp
-  have hdec : Φ T.realPart + Complex.I • Φ T.imagPart = Φ T := by
-    rw [← e, TraceClassOp.realPart_add_I_smul_imagPart]
-  calc ‖Φ T‖ = ‖Φ T.realPart + Complex.I • Φ T.imagPart‖ := by rw [hdec]
-    _ ≤ ‖Φ T.realPart‖ + ‖Complex.I • Φ T.imagPart‖ := norm_add_le _ _
-    _ = ‖Φ T.realPart‖ + ‖Φ T.imagPart‖ := by rw [norm_smul, Complex.norm_I, one_mul]
-    _ ≤ ‖T.realPart‖ + ‖T.imagPart‖ :=
-        add_le_add (hpos.norm_apply_le_of_isSelfAdjoint htr (TraceClassOp.isSelfAdjoint_realPart T))
+  set A : TraceClassOp H := (realPart T : TraceClassOp H) with hA
+  set B : TraceClassOp H := (imaginaryPart T : TraceClassOp H) with hB
+  have e : Φ (A + Complex.I • B) = Φ A + Complex.I • Φ B := by simp
+  have hdec : Φ A + Complex.I • Φ B = Φ T := by
+    rw [← e, hA, hB, realPart_add_I_smul_imaginaryPart]
+  calc ‖Φ T‖ = ‖Φ A + Complex.I • Φ B‖ := by rw [hdec]
+    _ ≤ ‖Φ A‖ + ‖Complex.I • Φ B‖ := norm_add_le _ _
+    _ = ‖Φ A‖ + ‖Φ B‖ := by rw [norm_smul, Complex.norm_I, one_mul]
+    _ ≤ ‖A‖ + ‖B‖ :=
+        add_le_add
+          (hpos.norm_apply_le_of_isSelfAdjoint htr (TraceClassOp.isSelfAdjoint_realPart T))
           (hpos.norm_apply_le_of_isSelfAdjoint htr (TraceClassOp.isSelfAdjoint_imagPart T))
     _ ≤ ‖T‖ + ‖T‖ :=
         add_le_add (TraceClassOp.norm_realPart_le T) (TraceClassOp.norm_imagPart_le T)

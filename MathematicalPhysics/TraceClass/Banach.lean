@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
 import MathematicalPhysics.TraceClass.Trace
+import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 
 /-!
 # `𝓢¹(H)`: the trace-class operators as a Banach space
@@ -37,6 +38,8 @@ needs.
   `NormedAddCommGroup`, a `NormedSpace ℂ`, and a `CompleteSpace`.
 * `rankOneTC`, `TraceClassOp.mkRankOne` — the matrix units `|x⟩⟨y|` inside `𝓢¹(H)`.
 * `innerTC` — the continuous linear functional `T ↦ ⟪v, T v⟫` on `𝓢¹(H)`.
+* `TraceClassOp.nonneg_toCLM_integral` — a Bochner integral of positive trace-class operators is
+  positive; this is what the matrix-element functionals are for.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal
@@ -448,6 +451,42 @@ noncomputable def innerTC (v : H) : TraceClassOp H →L[ℂ] ℂ :=
 
 @[simp] lemma innerTC_apply (v : H) (T : TraceClassOp H) :
     innerTC v T = inner ℂ v (T.toCLM v) := rfl
+
+section Integral
+
+open MeasureTheory
+open scoped ComplexOrder
+
+/-- **A Bochner integral of positive trace-class operators is positive.**
+
+Test against the matrix-element functionals `innerTC v`: these commute with the integral, and
+`⟪v, (f a) v⟫` is a nonnegative real for almost every `a`, so the integral of that scalar
+function is a nonnegative real too. -/
+theorem TraceClassOp.nonneg_toCLM_integral {α : Type*} [MeasurableSpace α] {μ : Measure α}
+    {f : α → TraceClassOp H} (hf : Integrable f μ) (hpos : ∀ᵐ a ∂μ, 0 ≤ (f a).toCLM) :
+    0 ≤ (∫ a, f a ∂μ).toCLM := by
+  refine nonneg_of_forall_inner_nonneg fun v => ?_
+  have hcomm : ∫ a, innerTC v (f a) ∂μ = innerTC v (∫ a, f a ∂μ) :=
+    ContinuousLinearMap.integral_comp_comm _ hf
+  have hterm : ∀ᵐ a ∂μ, (0 : ℂ) ≤ innerTC v (f a) := by
+    filter_upwards [hpos] with a ha
+    exact ((ContinuousLinearMap.nonneg_iff_isPositive _).1 ha).inner_nonneg_right v
+  have hre : ∀ᵐ a ∂μ, innerTC v (f a) = (((innerTC v (f a)).re : ℝ) : ℂ) := by
+    filter_upwards [hterm] with a ha
+    exact Complex.ext (by simp) (by simpa using ((RCLike.nonneg_iff (K := ℂ)).1 ha).2)
+  have hsplit : ∫ a, innerTC v (f a) ∂μ = ((∫ a, (innerTC v (f a)).re ∂μ : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    exact integral_congr_ae hre
+  have hnn : (0 : ℝ) ≤ ∫ a, (innerTC v (f a)).re ∂μ := by
+    refine integral_nonneg_of_ae ?_
+    filter_upwards [hterm] with a ha
+    exact ((RCLike.nonneg_iff (K := ℂ)).1 ha).1
+  have : (0 : ℂ) ≤ innerTC v (∫ a, f a ∂μ) := by
+    rw [← hcomm, hsplit]
+    exact RCLike.nonneg_iff.2 ⟨by simpa using hnn, by simp⟩
+  exact this
+
+end Integral
 
 /-! ### Rank-one operators with an arbitrary bra vector -/
 
