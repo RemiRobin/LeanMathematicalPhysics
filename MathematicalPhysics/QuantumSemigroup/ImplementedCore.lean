@@ -31,7 +31,9 @@ where it is quoted from Davies.  There is nothing bosonic about it.
 
 * `C0Semigroup.genRankOneSpan_le_genDomain` — `D₀ ⊆ D(generator of Φ)`, from the product rule
   `C0Semigroup.hasGeneratorAt_implemented`.
-* `C0Semigroup.dense_genRankOneSpan` — `D₀` is dense in `𝓢¹(H)`.
+* `TraceClassOp.dense_span_mkRankOne` — the span of the matrix units `|x⟩⟨y|` with `x, y` in
+  any dense subset of `H` is dense in `𝓢¹(H)`.
+* `C0Semigroup.dense_genRankOneSpan` — `D₀` is dense in `𝓢¹(H)`, the case `O = D(A)`.
 * `C0Semigroup.implemented_apply_mem_genRankOneSpan` — `D₀` is invariant under `Φ`.
 * `C0Semigroup.hasCore_generator_implemented` — **`D₀` is a core for the generator of `Φ`**.
 * `C0Semigroup.generator_implemented_mkRankOne` — the generator acts on a matrix unit by
@@ -48,10 +50,11 @@ The paper's own form of the core uses the resolvent `R = R(lam, A)` (here the La
 
 ## Implementation notes
 
-Density of `D₀` is the only step with content.  The matrix units of a *Hilbert basis* span a
-dense subspace (`dense_of_forall_rankOne_mem`), but the basis vectors need not lie in `D(A)`;
-one goes through the closure of `D₀`, which contains every `|x⟩⟨y|` because `D(A)` is dense in
-`H` (`C0Semigroup.dense_genDomain`) and `(y, x) ↦ |x⟩⟨y|` is jointly trace-norm continuous
+Density of `D₀` is the only step with content, and it is proved for an arbitrary dense set `O`
+in place of `D(A)` (`TraceClassOp.dense_span_mkRankOne`).  The matrix units of a *Hilbert basis*
+span a dense subspace (`dense_of_forall_rankOne_mem`), but the basis vectors need not lie in
+`O`; one goes through the closure of the span, which contains every `|x⟩⟨y|` because `O` is
+dense in `H` and `(y, x) ↦ |x⟩⟨y|` is jointly trace-norm continuous
 (`TraceClassOp.tendsto_mkRankOne`).
 
 The three hypotheses of `C0Semigroup.hasCore_of_invariant` are then in place, and the
@@ -69,6 +72,40 @@ of the generator.  Density comes from `D(A)` being the range of `R`, and invaria
 open Filter Topology
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-! ### Density of the span of the matrix units over a dense set -/
+
+namespace TraceClassOp
+
+/-- **The span of the matrix units `|x⟩⟨y|` with `x, y` in a dense set `O` is dense in
+`𝓢¹(H)`.**
+
+The closure of the span contains *every* `|x⟩⟨y|`, because `(y, x) ↦ |x⟩⟨y|` is jointly
+trace-norm continuous, and in particular the matrix units of a Hilbert basis.
+`C0Semigroup.dense_genRankOneSpan` below is the special case `O = D(A)`. -/
+theorem dense_span_mkRankOne (b : HilbertBasis ℕ ℂ H) {O : Set H} (hO : Dense O) :
+    Dense ((Submodule.span ℂ {z : TraceClassOp H | ∃ y ∈ O, ∃ x ∈ O, z = mkRankOne y x} :
+      Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) := by
+  set D : Submodule ℂ (TraceClassOp H) :=
+    Submodule.span ℂ {z : TraceClassOp H | ∃ y ∈ O, ∃ x ∈ O, z = mkRankOne y x} with hD
+  have hmem : ∀ y ∈ O, ∀ x ∈ O, mkRankOne y x ∈ D := fun y hy x hx =>
+    Submodule.subset_span ⟨y, hy, x, hx, rfl⟩
+  have hall : ∀ y x : H, mkRankOne y x ∈ D.topologicalClosure := by
+    intro y x
+    obtain ⟨f, hf, hfy⟩ := mem_closure_iff_seq_limit.mp (hO y)
+    obtain ⟨g, hg, hgx⟩ := mem_closure_iff_seq_limit.mp (hO x)
+    exact mem_closure_of_tendsto (tendsto_mkRankOne hfy hgx)
+      (Eventually.of_forall fun k => hmem _ (hf k) _ (hg k))
+  have hdense : Dense ((D.topologicalClosure : Submodule ℂ (TraceClassOp H)) :
+      Set (TraceClassOp H)) := by
+    refine dense_of_forall_rankOne_mem b fun m n y hy => ?_
+    have hye : y = mkRankOne (b n) (b m) := toCLM_injective (by rw [hy, toCLM_mkRankOne])
+    rw [hye]
+    exact hall _ _
+  rw [Submodule.topologicalClosure_coe] at hdense
+  exact dense_closure.mp hdense
+
+end TraceClassOp
 
 namespace C0Semigroup
 
@@ -100,28 +137,17 @@ theorem genRankOneSpan_le_genDomain (b : HilbertBasis ℕ ℂ H) :
 
 /-- **`D₀` is dense in `𝓢¹(H)`.**
 
-The closure of `D₀` contains *every* matrix unit `|x⟩⟨y|`, because `D(A)` is dense in `H` and
-`(y, x) ↦ |x⟩⟨y|` is jointly continuous for the trace norm; in particular it contains the
-matrix units of a Hilbert basis, so it is dense by `dense_of_forall_rankOne_mem`. -/
+The case `O = D(A)` of `TraceClassOp.dense_span_mkRankOne`, using that the domain of the
+generator is dense (`C0Semigroup.dense_genDomain`). -/
 theorem dense_genRankOneSpan (b : HilbertBasis ℕ ℂ H) :
     Dense (P.genRankOneSpan : Set (TraceClassOp H)) := by
-  have hall : ∀ y x : H,
-      TraceClassOp.mkRankOne y x ∈ P.genRankOneSpan.topologicalClosure := by
-    intro y x
-    obtain ⟨f, hf, hfy⟩ := mem_closure_iff_seq_limit.mp (P.dense_genDomain y)
-    obtain ⟨g, hg, hgx⟩ := mem_closure_iff_seq_limit.mp (P.dense_genDomain x)
-    refine mem_closure_of_tendsto (TraceClassOp.tendsto_mkRankOne hfy hgx)
-      (Eventually.of_forall fun k => ?_)
-    exact mkRankOne_mem_genRankOneSpan (hg k) (hf k)
-  have hdense : Dense ((P.genRankOneSpan.topologicalClosure : Submodule ℂ (TraceClassOp H)) :
-      Set (TraceClassOp H)) := by
-    refine dense_of_forall_rankOne_mem b fun m n x hx => ?_
-    have hxe : x = TraceClassOp.mkRankOne (b n) (b m) :=
-      TraceClassOp.toCLM_injective (by rw [hx, TraceClassOp.toCLM_mkRankOne])
-    rw [hxe]
-    exact hall _ _
-  rw [Submodule.topologicalClosure_coe] at hdense
-  exact dense_closure.mp hdense
+  have hset : {z : TraceClassOp H | ∃ y ∈ (P.genDomain : Set H), ∃ x ∈ (P.genDomain : Set H),
+      z = TraceClassOp.mkRankOne y x} = P.genRankOneSet :=
+    Set.ext fun _ => ⟨fun ⟨y, hy, x, hx, h⟩ => ⟨x, hx, y, hy, h⟩,
+      fun ⟨u, hu, v, hv, h⟩ => ⟨v, hv, u, hu, h⟩⟩
+  have h := TraceClassOp.dense_span_mkRankOne b P.dense_genDomain
+  rw [hset] at h
+  exact h
 
 /-- **`D₀` is invariant under the implemented semigroup**: `Φ t |u⟩⟨v| = |P t u⟩⟨P t v|`, and the
 flow of `P` preserves `D(A)`. -/
