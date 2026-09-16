@@ -52,6 +52,7 @@ import MathematicalPhysics.Bosonic.SobolevSemigroup
 import MathematicalPhysics.Bosonic.PositiveCore
 import MathematicalPhysics.Bosonic.SobolevSelfAdjoint
 import MathematicalPhysics.Bosonic.Theorem31
+import MathematicalPhysics.Bosonic.Theorem31Sa
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
