@@ -64,6 +64,27 @@ lemma re_inner_nonneg_of_nonneg {T : H →L[ℂ] H} (hT : 0 ≤ T) (x : H) :
   rw [re_inner_eq_norm_sq_sqrt hT]
   positivity
 
+open scoped ComplexOrder in
+omit [CompleteSpace H] in
+/-- A bounded operator whose quadratic form is a non-negative **complex** number everywhere is
+positive.  Over `ℂ` the symmetry is free: `⟪v, T v⟫ ≥ 0` forces it to be real. -/
+theorem nonneg_of_forall_inner_nonneg {T : H →L[ℂ] H}
+    (h : ∀ v : H, (0 : ℂ) ≤ inner ℂ v (T v)) : 0 ≤ T := by
+  have hz : ∀ v : H, inner ℂ (T v) v = inner ℂ v (T v) := fun v => by
+    rw [← inner_conj_symm (T v) v]
+    exact Complex.conj_eq_iff_im.2 (by simpa using (RCLike.nonneg_iff.1 (h v)).2)
+  refine (ContinuousLinearMap.nonneg_iff_isPositive _).2
+    ((ContinuousLinearMap.isPositive_toLinearMap_iff _).1 ((LinearMap.isPositive_iff _).2 ?_))
+  refine ⟨?_, fun v => ?_⟩
+  · rw [LinearMap.isSymmetric_iff_inner_map_self_real]
+    intro v
+    simp only [ContinuousLinearMap.coe_coe]
+    rw [hz v]
+    exact Complex.conj_eq_iff_im.2 (by simpa using (RCLike.nonneg_iff.1 (h v)).2)
+  · simp only [ContinuousLinearMap.coe_coe]
+    rw [hz v]
+    exact h v
+
 /-! ### The trace of a positive operator -/
 
 /-- The trace of `T` relative to a Hilbert basis, valued in `ℝ≥0∞`.  Meaningful for `0 ≤ T`;
