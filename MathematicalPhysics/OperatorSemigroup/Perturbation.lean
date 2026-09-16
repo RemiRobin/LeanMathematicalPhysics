@@ -1,0 +1,396 @@
+/-
+Copyright (c) 2026 Rémi Robin. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Rémi Robin
+-/
+import MathematicalPhysics.OperatorSemigroup.Dissipative
+import Mathlib.Analysis.Normed.Operator.Extend
+import Mathlib.Analysis.SpecificLimits.Normed
+
+/-!
+# A small perturbation of an invertible operator
+
+Let `X` be a Banach space, `D ⊆ X` a dense subspace, and `C B : D →ₗ[𝕜] X` two operators with
+
+1. `C` maps `D` into and onto `D` and is **bounded below**, `m ‖x‖ ≤ ‖C x‖` with `m > 0`;
+2. `B` is **small relative to `C`**, `‖B x‖ ≤ q ‖C x‖` with `0 ≤ q < 1`.
+
+Then `T := C - B` is again bounded below, `m(1-q) ‖x‖ ≤ ‖T x‖`, and — this is the point — it
+**still has dense range**.  This is the abstract content of "Proof of step 1" of Lemma 3.3 of
+Gondolf–Möbus–Rouzé, *Energy preserving evolutions over Bosonic systems*
+(Quantum **8**, 1551 (2024), arXiv:2307.13801), where `C = λ - 𝓘_{d,ε}` is the regularised
+resolvent of Lemma E.1 and `B = 𝓖₀` is the drift.
+
+## The mechanism
+
+`C⁻¹ : D → D` is a linear two-sided inverse, so `Φ := B ∘ C⁻¹ : D → X` obeys
+`‖Φ y‖ ≤ q ‖y‖`.  As `D` is dense and `X` complete, `Φ` extends to `B̄ : X →L[𝕜] X` with
+`‖B̄‖ ≤ q < 1`, so `1 - B̄` is invertible by the Neumann series (`Units.oneSub`).  On `D`,
+
+`T x = C x - B x = (1 - B̄) (C x)`,
+
+so the range of `T` is `(1 - B̄) '' D`, the image of a dense set under a linear homeomorphism,
+hence dense.
+
+## Closability
+
+**A densely defined operator that is bounded below need not be closable.**  Counterexample on
+`ℓ²`: let `U` be the forward shift and `f` the (discontinuous) linear functional on `c₀₀` with
+`f (e n) = n`; the operator `T v := U v + f (U v) • e 0` on `c₀₀` satisfies `‖v‖ ≤ ‖T v‖` and
+has dense range, yet `T (e (n-1) / n) = e n / n + e 0 → e 0` while `e (n-1) / n → 0`.  So
+closability has to come from somewhere else.  What *is* true, and is proved here, is that
+closability transfers across the perturbation: since `1 - B̄` is a *bounded* operator with a
+*bounded* inverse, `T = (1 - B̄) ∘ C` is closable exactly when `C` is.  In the application
+`C = λ - 𝓘_{d,ε}` is dissipative, so `LinearPMap.IsQuasiDissipative.isClosable` supplies its
+closability.
+
+## Main results
+
+* `Perturbation.mul_norm_le_norm_sub` — `(1-q) ‖C x‖ ≤ ‖T x‖`.
+* `Perturbation.norm_le_norm_sub` — `m(1-q) ‖x‖ ≤ ‖T x‖`.
+* `Perturbation.dense_range_sub` — **`T` has dense range**.
+* `Perturbation.isClosable_sub` — `T` is closable as soon as `C` is.
+* `LinearPMap.norm_le_norm_closure` / `LinearPMap.injective_closure_of_norm_le` — a *closable*
+  operator bounded below has a closure that is bounded below by the same constant, hence
+  injective.  **Mathlib gap**: `Mathlib/Topology/Algebra/Module/LinearPMap.lean` has no
+  quantitative statement about `LinearPMap.closure` at all.
+-/
+
+open Filter Topology Set
+
+/-! ### Bounded below passes to the closure -/
+
+namespace LinearPMap
+
+variable {𝕜 : Type*} [RCLike 𝕜] {X : Type*} [NormedAddCommGroup X] [NormedSpace 𝕜 X]
+
+/-- **A lower bound on a closable operator passes to its closure.**  The graph of the closure is
+the closure of the graph, and `m ‖x‖ ≤ ‖y‖` is a closed condition on `(x, y)`. -/
+theorem norm_le_norm_closure {A : X →ₗ.[𝕜] X} {m : ℝ} (hA : A.IsClosable)
+    (h : ∀ x : A.domain, m * ‖(x : X)‖ ≤ ‖A x‖) (x : A.closure.domain) :
+    m * ‖(x : X)‖ ≤ ‖A.closure x‖ := by
+  have hmem : ((x : X), A.closure x) ∈ A.graph.topologicalClosure := by
+    rw [hA.graph_closure_eq_closure_graph]
+    exact A.closure.mem_graph x
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (x : X)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 (A.closure x)) :=
+    (continuous_snd.tendsto _).comp hlim
+  refine le_of_tendsto_of_tendsto' (hfst.norm.const_mul m) hsnd.norm fun n => ?_
+  obtain ⟨v, hv1, hv2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+  have := h v
+  rwa [hv1, hv2] at this
+
+/-- **A closable operator bounded below by `m > 0` has injective closure.** -/
+theorem injective_closure_of_norm_le {A : X →ₗ.[𝕜] X} {m : ℝ} (hm : 0 < m) (hA : A.IsClosable)
+    (h : ∀ x : A.domain, m * ‖(x : X)‖ ≤ ‖A x‖) {x y : A.closure.domain}
+    (hxy : A.closure x = A.closure y) : (x : X) = (y : X) := by
+  have hz : A.closure (x - y) = 0 := by rw [map_sub, hxy, sub_self]
+  have hb := norm_le_norm_closure hA h (x - y)
+  rw [hz, norm_zero] at hb
+  have hzero : ‖((x - y : A.closure.domain) : X)‖ = 0 := by
+    nlinarith [norm_nonneg ((x - y : A.closure.domain) : X)]
+  rw [norm_eq_zero] at hzero
+  rwa [Submodule.coe_sub, sub_eq_zero] at hzero
+
+end LinearPMap
+
+/-! ### The perturbation -/
+
+namespace Perturbation
+
+variable {𝕜 : Type*} [RCLike 𝕜] {X : Type*} [NormedAddCommGroup X] [NormedSpace 𝕜 X]
+  {D : Submodule 𝕜 X} {C B : D →ₗ[𝕜] X} {m q : ℝ}
+
+/-! #### The two lower bounds -/
+
+/-- `‖T x‖ ≥ (1-q) ‖C x‖` for `T = C - B`: the triangle inequality and nothing else. -/
+theorem mul_norm_le_norm_sub (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) (x : D) :
+    (1 - q) * ‖C x‖ ≤ ‖C x - B x‖ := by
+  have h := hsmall x
+  have h2 : ‖C x‖ - ‖B x‖ ≤ ‖C x - B x‖ := norm_sub_norm_le _ _
+  nlinarith
+
+/-- **`T = C - B` is bounded below by `m (1-q)`.** -/
+theorem norm_le_norm_sub (hq1 : q ≤ 1) (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖)
+    (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) (x : D) :
+    m * (1 - q) * ‖(x : X)‖ ≤ ‖C x - B x‖ := by
+  have h1 := mul_norm_le_norm_sub hsmall x
+  have h2 := hbelow x
+  nlinarith [norm_nonneg ((x : X))]
+
+/-! #### The inverse of `C` and the bounded extension of `B ∘ C⁻¹` -/
+
+section Inverse
+
+variable (hCD : ∀ x : D, C x ∈ D)
+
+/-- `C` seen as an endomorphism of `D`. -/
+noncomputable def toEnd (C : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) : D →ₗ[𝕜] D :=
+  LinearMap.codRestrict D C hCD
+
+@[simp] theorem coe_toEnd (C : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (x : D) :
+    ((toEnd C hCD x : D) : X) = C x := rfl
+
+variable (hm : 0 < m) (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖)
+
+include hm hbelow in
+theorem injective_toEnd : Function.Injective (toEnd C hCD) := by
+  rw [injective_iff_map_eq_zero]
+  intro x hx
+  have h : C x = 0 := by
+    have hc : ((toEnd C hCD x : D) : X) = 0 := by rw [hx]; rfl
+    rwa [coe_toEnd] at hc
+  have hb := hbelow x
+  rw [h, norm_zero] at hb
+  have hx0 : ‖(x : X)‖ = 0 := by nlinarith [norm_nonneg ((x : X))]
+  exact Subtype.ext (norm_eq_zero.mp hx0)
+
+variable (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+
+include hm hbelow hsurj in
+theorem bijective_toEnd : Function.Bijective (toEnd C hCD) :=
+  ⟨injective_toEnd hCD hm hbelow, fun y => by
+    obtain ⟨x, hx⟩ := hsurj y
+    exact ⟨x, Subtype.ext (by rw [coe_toEnd, hx])⟩⟩
+
+/-- `C⁻¹ : D → D`, well defined because `C` is injective (being bounded below) and onto `D`. -/
+noncomputable def invEquiv (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X)) :
+    D ≃ₗ[𝕜] D :=
+  LinearEquiv.ofBijective (toEnd C hCD) (bijective_toEnd hCD hm hbelow hsurj)
+
+include hm hbelow hsurj in
+theorem apply_invEquiv_symm (y : D) :
+    C ((invEquiv hCD hm hbelow hsurj).symm y) = (y : X) := by
+  have h : invEquiv hCD hm hbelow hsurj ((invEquiv hCD hm hbelow hsurj).symm y) = y :=
+    LinearEquiv.apply_symm_apply _ _
+  have h2 : ((invEquiv hCD hm hbelow hsurj ((invEquiv hCD hm hbelow hsurj).symm y) : D) : X)
+      = (y : X) := by rw [h]
+  rwa [invEquiv, LinearEquiv.ofBijective_apply, coe_toEnd] at h2
+
+/-- `Φ = B ∘ C⁻¹ : D → X`, the composite whose bounded extension drives the whole argument. -/
+noncomputable def compInv (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X)) :
+    D →ₗ[𝕜] X :=
+  B ∘ₗ (invEquiv hCD hm hbelow hsurj).symm.toLinearMap
+
+include hm hbelow hsurj in
+/-- `Φ` is bounded by `q`, because `C (C⁻¹ y) = y`. -/
+theorem norm_compInv_le (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) (y : D) :
+    ‖compInv B hCD hm hbelow hsurj y‖ ≤ q * ‖(y : X)‖ := by
+  have h := hsmall ((invEquiv hCD hm hbelow hsurj).symm y)
+  rwa [apply_invEquiv_symm hCD hm hbelow hsurj y] at h
+
+theorem denseRange_subtypeL (hD : Dense (D : Set X)) :
+    DenseRange (D.subtypeL : D →L[𝕜] X) := by
+  have hr : Set.range (D.subtypeL : D →L[𝕜] X) = (D : Set X) := by
+    ext z
+    exact ⟨fun ⟨w, hw⟩ => hw ▸ w.2, fun hz => ⟨⟨z, hz⟩, rfl⟩⟩
+  rw [DenseRange, hr]
+  exact hD
+
+theorem isUniformInducing_subtypeL :
+    IsUniformInducing (D.subtypeL : D →L[𝕜] X) :=
+  isUniformEmbedding_subtype_val.isUniformInducing
+
+variable [CompleteSpace X]
+
+/-- `Φ = B ∘ C⁻¹` as a bounded operator `D →L[𝕜] X` of norm at most `q`. -/
+noncomputable def compInvCLM (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+    (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) : D →L[𝕜] X :=
+  (compInv B hCD hm hbelow hsurj).mkContinuous q (norm_compInv_le hCD hm hbelow hsurj hsmall)
+
+/-- The bounded extension `B̄ : X →L[𝕜] X` of `Φ = B ∘ C⁻¹`. -/
+noncomputable def extendCompInv (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+    (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) : X →L[𝕜] X :=
+  ContinuousLinearMap.extend (compInvCLM B hCD hm hbelow hsurj hsmall) D.subtypeL
+
+include hm hbelow hsurj in
+theorem extendCompInv_apply (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖)
+    (hD : Dense (D : Set X)) (y : D) :
+    extendCompInv B hCD hm hbelow hsurj hsmall (y : X)
+      = compInv B hCD hm hbelow hsurj y :=
+  ContinuousLinearMap.extend_eq (compInvCLM B hCD hm hbelow hsurj hsmall)
+    (denseRange_subtypeL hD) isUniformInducing_subtypeL y
+
+include hm hbelow hsurj in
+theorem norm_extendCompInv_le (hq0 : 0 ≤ q) (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖)
+    (hD : Dense (D : Set X)) :
+    ‖extendCompInv B hCD hm hbelow hsurj hsmall‖ ≤ q := by
+  have hbd : ∀ x : D, ‖x‖ ≤ (1 : NNReal) * ‖(D.subtypeL : D →L[𝕜] X) x‖ := by
+    intro x; simp
+  have h := ContinuousLinearMap.opNorm_extend_le
+    (compInvCLM B hCD hm hbelow hsurj hsmall) (N := 1) (denseRange_subtypeL hD) hbd
+  have h2 := LinearMap.mkContinuous_norm_le (compInv B hCD hm hbelow hsurj) hq0
+    (norm_compInv_le hCD hm hbelow hsurj hsmall)
+  rw [show ((1 : NNReal) : ℝ) = 1 from rfl, one_mul] at h
+  exact h.trans h2
+
+end Inverse
+
+
+/-! #### The factorisation `T = (1 - B̄) ∘ C`, dense range and closability -/
+
+section Main
+
+variable [CompleteSpace X] (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+  (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+  (hq0 : 0 ≤ q) (hq1 : q < 1) (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖) (hD : Dense (D : Set X))
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+theorem norm_extendCompInv_lt_one :
+    ‖extendCompInv B hCD hm hbelow hsurj hsmall‖ < 1 :=
+  lt_of_le_of_lt (norm_extendCompInv_le hCD hm hbelow hsurj hq0 hsmall hD) hq1
+
+/-- **`1 - B̄` as a unit of `X →L[𝕜] X`**, invertible by the Neumann series since `‖B̄‖ ≤ q < 1`
+(Mathlib's `Units.oneSub`). -/
+noncomputable def oneSubUnit (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+    (hq0 : 0 ≤ q) (hq1 : q < 1) (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖)
+    (hD : Dense (D : Set X)) : (X →L[𝕜] X)ˣ :=
+  Units.oneSub (extendCompInv B hCD hm hbelow hsurj hsmall)
+    (norm_extendCompInv_lt_one hCD hm hbelow hsurj hq0 hq1 hsmall hD)
+
+/-- `(1 - B̄)⁻¹`, bounded by `(1-q)⁻¹`. -/
+noncomputable def oneSubInv (B : D →ₗ[𝕜] X) (hCD : ∀ x : D, C x ∈ D) (hm : 0 < m)
+    (hbelow : ∀ x : D, m * ‖(x : X)‖ ≤ ‖C x‖) (hsurj : ∀ y : D, ∃ x : D, C x = (y : X))
+    (hq0 : 0 ≤ q) (hq1 : q < 1) (hsmall : ∀ x : D, ‖B x‖ ≤ q * ‖C x‖)
+    (hD : Dense (D : Set X)) : X →L[𝕜] X :=
+  ((oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD)⁻¹ : (X →L[𝕜] X)ˣ)
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+theorem oneSubUnit_oneSubInv (z : X) :
+    (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X)
+      (oneSubInv B hCD hm hbelow hsurj hq0 hq1 hsmall hD z) = z := by
+  have h : ((oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X)
+      * ((oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD)⁻¹ : (X →L[𝕜] X)ˣ)) z = z := by
+    rw [Units.mul_inv]; rfl
+  exact h
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+theorem oneSubInv_oneSubUnit (z : X) :
+    oneSubInv B hCD hm hbelow hsurj hq0 hq1 hsmall hD
+      ((oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X) z) = z := by
+  have h : (((oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD)⁻¹ : (X →L[𝕜] X)ˣ)
+      * (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X)) z = z := by
+    rw [Units.inv_mul]; rfl
+  exact h
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+/-- **The factorisation `T x = (1 - B̄) (C x)`** on `D`, which is the whole point of `B̄`. -/
+theorem sub_eq_oneSubUnit_apply (x : D) :
+    C x - B x = (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X) (C x) := by
+  have hB : extendCompInv B hCD hm hbelow hsurj hsmall (C x) = B x := by
+    have hy : C x = ((toEnd C hCD x : D) : X) := rfl
+    rw [hy, extendCompInv_apply hCD hm hbelow hsurj hsmall hD]
+    have hsymm : (invEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x) = x := by
+      have hid : invEquiv hCD hm hbelow hsurj x = toEnd C hCD x := rfl
+      rw [← hid, LinearEquiv.symm_apply_apply]
+    change B ((invEquiv hCD hm hbelow hsurj).symm (toEnd C hCD x)) = B x
+    rw [hsymm]
+  have hval : (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X)
+      = 1 - extendCompInv B hCD hm hbelow hsurj hsmall := Units.val_oneSub _ _
+  rw [hval]
+  have he : (1 - extendCompInv B hCD hm hbelow hsurj hsmall) (C x)
+      = C x - extendCompInv B hCD hm hbelow hsurj hsmall (C x) := by simp
+  rw [he, hB]
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+/-- **`T = C - B` has dense range.**  Its range is `(1 - B̄) '' D`, and `1 - B̄` is a linear
+homeomorphism of `X`, so it carries the dense set `D` to a dense set. -/
+theorem dense_range_sub : Dense (Set.range fun x : D => C x - B x) := by
+  refine Metric.denseRange_iff.mpr fun z r hr => ?_
+  set u : X →L[𝕜] X := (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X) with hu
+  set w : X := oneSubInv B hCD hm hbelow hsurj hq0 hq1 hsmall hD z with hw
+  have huw : u w = z := oneSubUnit_oneSubInv hCD hm hbelow hsurj hq0 hq1 hsmall hD z
+  have hpos : (0 : ℝ) < ‖u‖ + 1 := by positivity
+  obtain ⟨y, hyD, hy⟩ := hD.exists_dist_lt w (ε := r / (‖u‖ + 1)) (by positivity)
+  refine ⟨(invEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩, ?_⟩
+  have hCy : C ((invEquiv hCD hm hbelow hsurj).symm ⟨y, hyD⟩) = y :=
+    apply_invEquiv_symm hCD hm hbelow hsurj ⟨y, hyD⟩
+  rw [dist_eq_norm, sub_eq_oneSubUnit_apply hCD hm hbelow hsurj hq0 hq1 hsmall hD, hCy, ← hu]
+  have hdiff : z - u y = u (w - y) := by rw [map_sub, huw]
+  rw [hdiff]
+  have hle : ‖u (w - y)‖ ≤ ‖u‖ * ‖w - y‖ := u.le_opNorm _
+  have hdy : ‖w - y‖ < r / (‖u‖ + 1) := by rwa [dist_eq_norm] at hy
+  have hkey : ‖u‖ * ‖w - y‖ < r := by
+    calc ‖u‖ * ‖w - y‖ ≤ (‖u‖ + 1) * ‖w - y‖ := by nlinarith [norm_nonneg (w - y)]
+      _ < (‖u‖ + 1) * (r / (‖u‖ + 1)) := mul_lt_mul_of_pos_left hdy hpos
+      _ = r := by field_simp
+  linarith
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+/-- **Closability transfers across the perturbation.**  If `C`, as an unbounded operator with
+domain `D`, is closable, then so is `T = C - B`: the two differ by the *invertible bounded*
+factor `1 - B̄`, so a sequence `xₙ → 0` with `T xₙ → y` has `C xₙ → (1 - B̄)⁻¹ y`. -/
+theorem isClosable_sub (hCcl : (⟨D, C⟩ : X →ₗ.[𝕜] X).IsClosable) :
+    (⟨D, C - B⟩ : X →ₗ.[𝕜] X).IsClosable := by
+  obtain ⟨g, hg⟩ := hCcl
+  refine ⟨(LinearPMap.graph (⟨D, C - B⟩ : X →ₗ.[𝕜] X)).topologicalClosure.toLinearPMap,
+    (Submodule.toLinearPMap_graph_eq _ ?_).symm⟩
+  rintro ⟨x, y⟩ hmem (hx : x = 0)
+  subst hx
+  change y = 0
+  set v : X →L[𝕜] X := oneSubInv B hCD hm hbelow hsurj hq0 hq1 hsmall hD with hv
+  have hmem' : ((0 : X), y) ∈ _root_.closure
+      ((LinearPMap.graph (⟨D, C - B⟩ : X →ₗ.[𝕜] X)) : Set (X × X)) := hmem
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem'
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (0 : X)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 y) := (continuous_snd.tendsto _).comp hlim
+  have hinv : Tendsto (fun n => v ((p n).2)) atTop (𝓝 (v y)) := (v.continuous.tendsto y).comp hsnd
+  have hgraph : ∀ n, ((p n).1, v ((p n).2))
+      ∈ (LinearPMap.graph (⟨D, C⟩ : X →ₗ.[𝕜] X) : Set (X × X)) := by
+    intro n
+    obtain ⟨t, ht1, ht2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+    have ht2' : C t - B t = (p n).2 := ht2
+    have hfac : v ((p n).2) = C t := by
+      rw [← ht2', sub_eq_oneSubUnit_apply hCD hm hbelow hsurj hq0 hq1 hsmall hD t, hv,
+        oneSubInv_oneSubUnit hCD hm hbelow hsurj hq0 hq1 hsmall hD]
+    rw [hfac, ← ht1]
+    exact (⟨D, C⟩ : X →ₗ.[𝕜] X).mem_graph t
+  have hmemg : ((0 : X), v y) ∈ g.graph := by
+    rw [← hg]
+    exact mem_closure_of_tendsto (hfst.prodMk_nhds hinv) (Eventually.of_forall hgraph)
+  have hzero : v y = 0 := g.graph_fst_eq_zero_snd hmemg rfl
+  have hback : (oneSubUnit B hCD hm hbelow hsurj hq0 hq1 hsmall hD : X →L[𝕜] X) (v y) = y :=
+    oneSubUnit_oneSubInv hCD hm hbelow hsurj hq0 hq1 hsmall hD y
+  rw [hzero, map_zero] at hback
+  exact hback.symm
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+/-- **The deliverable of this file.**  Under the two hypotheses of the perturbation lemma, plus
+closability of `C`, the operator `T = C - B` with domain `D`
+
+* is closable,
+* has dense range,
+* has a closure bounded below by `m (1-q)`, hence injective;
+
+equivalently `‖x‖ ≤ (m(1-q))⁻¹ ‖T̄ x‖` on the domain of the closure. -/
+theorem isClosable_dense_range_and_norm_le (hCcl : (⟨D, C⟩ : X →ₗ.[𝕜] X).IsClosable) :
+    (⟨D, C - B⟩ : X →ₗ.[𝕜] X).IsClosable
+      ∧ Dense (Set.range fun x : D => C x - B x)
+      ∧ ∀ x : (⟨D, C - B⟩ : X →ₗ.[𝕜] X).closure.domain,
+          m * (1 - q) * ‖(x : X)‖ ≤ ‖(⟨D, C - B⟩ : X →ₗ.[𝕜] X).closure x‖ := by
+  have hcl := isClosable_sub hCD hm hbelow hsurj hq0 hq1 hsmall hD hCcl
+  refine ⟨hcl, dense_range_sub hCD hm hbelow hsurj hq0 hq1 hsmall hD, ?_⟩
+  refine LinearPMap.norm_le_norm_closure hcl ?_
+  intro x
+  exact norm_le_norm_sub hq1.le hbelow hsmall x
+
+include hCD hm hbelow hsurj hq0 hq1 hsmall hD in
+/-- The closure of `T = C - B` is injective. -/
+theorem injective_closure_sub (hCcl : (⟨D, C⟩ : X →ₗ.[𝕜] X).IsClosable)
+    {x y : (⟨D, C - B⟩ : X →ₗ.[𝕜] X).closure.domain}
+    (hxy : (⟨D, C - B⟩ : X →ₗ.[𝕜] X).closure x = (⟨D, C - B⟩ : X →ₗ.[𝕜] X).closure y) :
+    (x : X) = (y : X) := by
+  have hcl := isClosable_sub hCD hm hbelow hsurj hq0 hq1 hsmall hD hCcl
+  refine LinearPMap.injective_closure_of_norm_le (m := m * (1 - q)) (by nlinarith) hcl ?_ hxy
+  intro z
+  exact norm_le_norm_sub hq1.le hbelow hsmall z
+
+end Main
+
+end Perturbation
