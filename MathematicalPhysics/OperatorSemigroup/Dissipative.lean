@@ -32,6 +32,8 @@ useless here.
 
 * `LinearPMap.isClosed_quasiRange`, `LinearPMap.existsUnique_resolvent` — a closed,
   quasi-dissipative operator with dense range has a uniquely solvable resolvent equation.
+* `LinearPMap.isQuasiDissipative_of_forall_gt` — quasi-dissipativity only has to be checked
+  for large `lam`.
 * `LinearPMap.isQuasiDissipative_iff_re_inner_le` — the Hilbert-space form of Definition 2.6.
 * `LinearPMap.generates_of_adjoint_quasiDissipative` — Proposition 2.8, the Hilbert-space
   criterion actually used to generate the bosonic semigroups.  Proved in
@@ -95,6 +97,30 @@ theorem injOn_of_isQuasiDissipative {A : E →ₗ.[𝕜] E} {ω : ℝ} (hA : A.I
   have hzero : ‖(x : E) - (y : E)‖ = 0 := by
     nlinarith [hb, norm_nonneg ((x : E) - (y : E))]
   rwa [norm_eq_zero, sub_eq_zero] at hzero
+
+omit [IsScalarTower ℝ 𝕜 E] in
+/-- **Quasi-dissipativity only has to be checked for large `lam`.**  The function
+`lam ↦ ‖(lam + ω) • x - A x‖ - lam ‖x‖` is non-increasing, because `lam ↦ ‖(lam + ω) • x - A x‖`
+is `‖x‖`-Lipschitz; so the defining inequality at large `lam` implies it at every `lam > 0`.
+
+This is what makes the propagation of a resolvent bound from one `lam` down to all `lam > ω` by
+a Neumann series unnecessary on the *domain* of the operator. -/
+theorem isQuasiDissipative_of_forall_gt {A : E →ₗ.[𝕜] E} {ω lam₀ : ℝ}
+    (h : ∀ lam : ℝ, lam₀ < lam → ∀ x : A.domain,
+      lam * ‖(x : E)‖ ≤ ‖(lam + ω) • (x : E) - A x‖) :
+    A.IsQuasiDissipative ω := by
+  intro lam hlam x
+  rcases le_or_gt lam lam₀ with h1 | h1
+  · have hb := h (lam₀ + 1) (by linarith) x
+    have e : (lam₀ + 1 + ω) • (x : E) - A x
+        = ((lam + ω) • (x : E) - A x) + (lam₀ + 1 - lam) • (x : E) := by module
+    have hsplit : ‖(lam₀ + 1 + ω) • (x : E) - A x‖
+        ≤ ‖(lam + ω) • (x : E) - A x‖ + (lam₀ + 1 - lam) * ‖(x : E)‖ := by
+      rw [e]
+      refine (norm_add_le _ _).trans_eq ?_
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by linarith)]
+    linarith
+  · exact h lam h1 x
 
 /-- The range of `lam - (A - ω)`, whose density is the surjectivity-type hypothesis in
 Lumer–Phillips. -/

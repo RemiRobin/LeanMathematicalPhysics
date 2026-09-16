@@ -36,6 +36,8 @@ closes the remaining gaps of `OperatorSemigroup.Dissipative`.
 * `C0Semigroup.ext_of_generator_eq` — **the generator determines the semigroup**, as a genuine
   equality `T = S`.
 * `LinearPMap.hille_yosida` — Theorem 2.5.
+* `LinearPMap.dense_range_sub_of_surjective_closure` — if `lam - A.closure` is onto then
+  `lam - A` has dense range.
 * `LinearPMap.lumer_phillips` — Theorem 2.7.
 
 ## Implementation notes
@@ -674,6 +676,37 @@ theorem hille_yosida {A : E →ₗ.[𝕜] E} {ω : ℝ} :
       exact dense_univ
     exact LinearPMap.exists_c0Semigroup_of_dense_quasiRange hA hcl hdom one_pos hr
 
+omit [IsScalarTower ℝ 𝕜 E] [CompleteSpace E] in
+/-- **If `lam - A.closure` is onto, then `lam - A` has dense range.**
+
+The range of `lam - A` accumulates on every value of `lam - A.closure`: a point of the graph of
+the closure is a limit of points of the graph of `A`, and `(x, y) ↦ lam • x - y` is
+continuous.  The forward direction of `lumer_phillips` below is this argument at the single
+value `lam = 1 + ω`; the approximation theorems need it at an arbitrary `lam`. -/
+theorem dense_range_sub_of_surjective_closure {A : E →ₗ.[𝕜] E} (hcl : A.IsClosable) {lam : ℝ}
+    (hsurj : ∀ y : E, ∃ u : A.closure.domain, lam • (u : E) - A.closure u = y) :
+    Dense (Set.range fun x : A.domain => lam • (x : E) - A x) := by
+  refine dense_iff_closure_eq.mpr (Set.eq_univ_of_forall fun z => ?_)
+  obtain ⟨v, hv⟩ := hsurj z
+  have h1 : ((v : E), A.closure v) ∈ A.graph.topologicalClosure := by
+    rw [hcl.graph_closure_eq_closure_graph]
+    exact A.closure.mem_graph v
+  obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp h1
+  have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (v : E)) := (continuous_fst.tendsto _).comp hlim
+  have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 (A.closure v)) :=
+    (continuous_snd.tendsto _).comp hlim
+  have hmem : ∀ n, lam • (p n).1 - (p n).2
+      ∈ Set.range fun x : A.domain => lam • (x : E) - A x := by
+    intro n
+    obtain ⟨u, hu1, hu2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
+    refine ⟨u, ?_⟩
+    change lam • (u : E) - A u = lam • (p n).1 - (p n).2
+    rw [hu1, hu2]
+  have htend : Tendsto (fun n => lam • (p n).1 - (p n).2) atTop
+      (𝓝 (lam • (v : E) - A.closure v)) := (hfst.const_smul lam).sub hsnd
+  rw [← hv]
+  exact mem_closure_of_tendsto htend (Eventually.of_forall hmem)
+
 /-- **Theorem 2.7 (Lumer–Phillips).**  For a densely defined, `ω`-quasi dissipative `A`, the
 *closure* of `A` generates an `ω`-quasi contraction semigroup exactly when `lam - (A - ω)`
 has dense range for some `lam > 0`.
@@ -692,28 +725,9 @@ theorem lumer_phillips {A : E →ₗ.[𝕜] E} {ω : ℝ}
   · -- `(1 + ω) - A.closure` is onto, and its range is approximated by the range of `(1 + ω) - A`.
     rintro ⟨T, hqc, hgen⟩
     obtain ⟨-, -, hres⟩ := LinearPMap.hille_yosida.mp ⟨T, hqc, hgen⟩
-    refine ⟨1, one_pos, dense_iff_closure_eq.mpr (Set.eq_univ_of_forall fun z => ?_)⟩
+    refine ⟨1, one_pos, dense_range_sub_of_surjective_closure hcl fun z => ?_⟩
     obtain ⟨v, hv, -⟩ := (hres (1 + ω) (by linarith)).1 z
-    have h1 : ((v : E), A.closure v) ∈ A.closure.graph :=
-      (LinearPMap.mem_graph_iff _).mpr ⟨v, rfl, rfl⟩
-    rw [← hcl.graph_closure_eq_closure_graph] at h1
-    have hmem : ((v : E), A.closure v) ∈ _root_.closure (A.graph : Set (E × E)) := h1
-    obtain ⟨p, hp, hlim⟩ := mem_closure_iff_seq_limit.mp hmem
-    have hfst : Tendsto (fun n => (p n).1) atTop (𝓝 (v : E)) := (continuous_fst.tendsto _).comp hlim
-    have hsnd : Tendsto (fun n => (p n).2) atTop (𝓝 (A.closure v)) :=
-      (continuous_snd.tendsto _).comp hlim
-    have hq : ∀ n, (1 + ω) • (p n).1 - (p n).2 ∈ A.quasiRange ω 1 := by
-      intro n
-      obtain ⟨u, hu1, hu2⟩ := (LinearPMap.mem_graph_iff _).mp (hp n)
-      have e1 : (u : E) = (p n).1 := hu1
-      have e2 : A u = (p n).2 := hu2
-      refine ⟨u, ?_⟩
-      change (1 + ω) • (u : E) - A u = (1 + ω) • (p n).1 - (p n).2
-      rw [e1, e2]
-    have htend : Tendsto (fun n => (1 + ω) • (p n).1 - (p n).2) atTop
-        (𝓝 ((1 + ω) • (v : E) - A.closure v)) := (hfst.const_smul (1 + ω)).sub hsnd
-    rw [← hv]
-    exact mem_closure_of_tendsto htend (Eventually.of_forall hq)
+    exact ⟨v, hv⟩
   · -- The closure inherits every hypothesis of the `m`-dissipative generation theorem.
     rintro ⟨lam, hlam, hr⟩
     have hdomsub : (A.domain : Set E) ⊆ (A.closure.domain : Set E) := hle.1
