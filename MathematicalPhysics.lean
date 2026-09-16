@@ -13,6 +13,7 @@ import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
 import MathematicalPhysics.OperatorSemigroup.Approximation
 import MathematicalPhysics.OperatorSemigroup.Core
+import MathematicalPhysics.OperatorSemigroup.Perturbation
 import MathematicalPhysics.OperatorSemigroup.Hilbert
 import MathematicalPhysics.TraceClass.HilbertSchmidt
 import MathematicalPhysics.TraceClass.Defs
@@ -45,6 +46,7 @@ import MathematicalPhysics.Bosonic.MomentConsequences
 import MathematicalPhysics.Bosonic.Jordan
 import MathematicalPhysics.Bosonic.RelativeBound
 import MathematicalPhysics.Bosonic.DriftSemigroup
+import MathematicalPhysics.Bosonic.SobolevResolvent
 import MathematicalPhysics.Bosonic.Unbounded.Diagonal
 import MathematicalPhysics.Bosonic.Unbounded.Core
 import MathematicalPhysics.Bosonic.Unbounded.Number
