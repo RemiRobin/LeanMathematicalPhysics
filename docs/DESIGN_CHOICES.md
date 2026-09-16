@@ -15,7 +15,7 @@ an explicit hypothesis with a name, never a hole.
 
 `OperatorSemigroup/`, `TraceClass/`, `Weighted/` and `QuantumSemigroup/` contain no bosonic
 content and do not import `Bosonic/`. This was enforced continuously: roughly a dozen lemmas that
-were first proved inside a bosonic file have been relocated downwards in four consolidation passes.
+were first proved inside a bosonic file have been relocated downwards in five consolidation passes.
 
 *Why.* Most of what this development contains is not about bosons — `C₀`-semigroup theory and the
 trace class are missing from Mathlib entirely — and the value of that part depends on its being
@@ -180,20 +180,46 @@ using `ℝ≥0`.
 and the type depends on it. Switching to `ℝ≥0` is mechanical but touches every signature; it was
 not done.
 
-### 3.5 The final theorem lives on the real self-adjoint space
+### 3.5 Two parallel layers, real self-adjoint and complex
 
-Forced, not chosen. See `PAPER_DIFF.md` §5.
+The paper works throughout on the real Banach space `𝒯_{1,sa}`, and this development first
+followed it because the factor `2` in the Cartesian decomposition looked like a genuine
+obstruction (`PAPER_DIFF.md` §5). It is not: the duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` plus Kadison–Schwarz
+gives the sharp bound on the complex space, and Lemmas 3.3 and 3.4 are now proved there
+(`Bosonic/SharpResolvent.lean`, `Bosonic/SobolevComplex.lean`).
+
+So both layers exist: `Bosonic/Theorem31Sa.lean` over `ℝ` and `Bosonic/Theorem31.lean` over `ℂ`.
+
+*Why keep both.* The duality argument needs the semigroup to be **implemented** (Kraus form), which
+holds for the regularised drift `𝓖_ε` but not for `𝓛_δ` — no semigroup for `𝓛_δ` on `𝒯₁(ℋ)` is
+available, since its existence is what Theorem 3.1 asserts. Steps 1–3 of the theorem therefore
+still run on the real layer.
+
+*Debatable, and the largest open question about the shape of this library.* If the route sketched
+at the end of `PAPER_DIFF.md` §5 closes — 2-positivity for sums of sandwich-conjugated resolvents
+— the real self-adjoint layer becomes entirely redundant and roughly 1 650 lines
+(`TraceClass/SelfAdjoint.lean`, `Bosonic/SobolevSelfAdjoint.lean`, `Bosonic/Theorem31Sa.lean`)
+could be deleted. Until then, deleting it would lose the only complete proof of steps 1–3. Someone
+auditing this library should treat the duplication as provisional rather than as a design
+decision.
 
 ### 3.6 What is deliberately not formalised
 
 * **Stein–Weiss interpolation (Theorem 2.14 / Lemma E.4).** Needed only to fill in the `k` strictly
   between the divergent sequence `{k_r}`; the theorem is proved at each `k` where Assumption 2
   holds, which is what the examples supply.
-* **Feller–Miyadera–Phillips.** Only the `M = 1` Hille–Yosida is formalised. This is what closes
-  the complex-space route (§5 of `PAPER_DIFF.md`) and is recorded in `Laplace.lean`.
-* **Trace-norm contraction with constant `1` for merely positive maps.** It is false in that
-  generality — it needs 2-positivity — and `QuantumSemigroup/Contraction.lean` documents the
-  correct route rather than leaving the question open. The constant `2` version is proved.
+* **Feller–Miyadera–Phillips.** Only the `M = 1` Hille–Yosida is formalised. This was the reason
+  the complex space looked unreachable (§5 of `PAPER_DIFF.md`); the duality argument reaches it
+  with `M = 1`, so `FMP` is not needed and remains unformalised. Recorded in `Laplace.lean`.
+* **Trace-norm contraction with constant `1` for merely positive maps.** Left unformalised because
+  it is *false* in that generality — the sharp statement needs 2-positivity. Both are now proved:
+  the constant-`2` version for merely positive maps, and the sharp version under 2-positivity of
+  the dual (`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL`), which is what
+  `QuantumSemigroup/Contraction.lean`'s docstring previously recorded only as the correct route.
+* **Russo–Dye.** Mathlib has `CStarAlgebra.exists_sum_four_unitary` (the *span* statement) but not
+  the convex-hull theorem, and Paulsen's route to it additionally needs "positive maps on
+  commutative C*-algebras are completely positive", likewise absent. Not needed in the end: the
+  integral-sandwich criterion is unconditional and is exactly the shape the resolvent's dual has.
 * **Positivity of `exp(t𝓛)` for the *bounded* GKSL generator was** proved (via a Trotter product
   formula proved here), so the bounded case is complete independently of the unbounded theory.
 
@@ -260,3 +286,9 @@ Each is proved here, general, and independent of the application:
 * Uniform convergence on compacts of an equibounded strongly convergent sequence of operators.
 * `CFC.posPart_le_abs` (here `posPart_le_cfcAbs`); "finite rank implies compact"; `IsClosed {x | IsSelfAdjoint x}` and
   completeness of `selfAdjoint` for a `NormedStarGroup`.
+* The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` as a `LinearIsometryEquiv`, and the dual map with `‖Ψ‖ ≤ ‖Ψ⋆‖`.
+* A 2-positive map on `ℬ(ℋ)` attains its norm at `1` (Kadison–Schwarz), together with the
+  unconditional criterion for maps of Kraus or integral-sandwich form. Mathlib has
+  `CompletelyPositiveMapClass` but no norm estimate attached to it.
+* `LinearPMap.inverseCLM`: the inverse of a bijective, bounded-below partially defined map, as a
+  bounded operator with `‖f⁻¹‖ ≤ c⁻¹`. Mathlib's `LinearPMap` file has nothing quantitative.
