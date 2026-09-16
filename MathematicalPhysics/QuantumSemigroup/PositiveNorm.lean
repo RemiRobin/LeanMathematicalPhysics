@@ -47,13 +47,17 @@ hypothesis here.
 any `Φ` with `Φ V = ∑ i ∈ s, (A i)⋆ V (A i)` is 2-positive — the image quadratic form at `(u, v)`
 is the sum of the original ones at `(A i u, A i v)` — so `norm_map_le_of_eq_sum_sandwich` gives
 `‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖` for such maps with **no** extra hypothesis.  This is the concrete case that
-motivated the file, and it is unconditional.
+motivated the file, and it is unconditional.  `isTwoPositive_of_eq_integral` does the same for
+a Bochner integral of 2-positive maps, and `norm_map_le_of_eq_integral_sandwich` specialises it
+to `Φ V = ∫ t, w t • (A t)⋆ V (A t) ∂μ` with `w ≥ 0` — take `μ = volume.restrict (Ioi 0)` for
+the weighted integral over `Ioi 0`.
 
 ## Main results
 
 * `IsPositiveMap.norm_map_le_of_isSelfAdjoint`, `IsPositiveMap.norm_map_le_two_mul_mul`.
 * `IsTwoPositive.norm_map_le`, `IsTwoPositive.opNorm_eq_norm_map_one`.
 * `isTwoPositive_of_eq_sum_sandwich`, `norm_map_le_of_eq_sum_sandwich`.
+* `isTwoPositive_of_eq_integral`, `norm_map_le_of_eq_integral_sandwich`.
 
 ## Flagged for a better home
 
@@ -424,5 +428,122 @@ theorem norm_map_le_of_eq_sum_sandwich {s : Finset ι} {A : ι → H →L[ℂ] H
     (hΦ : ∀ V, Φ V = ∑ i ∈ s, star (A i) * V * A i) (V : H →L[ℂ] H) :
     ‖Φ V‖ ≤ ‖Φ 1‖ * ‖V‖ :=
   (isTwoPositive_of_eq_sum_sandwich hΦ).norm_map_le V
+
+/-! ### The sandwich as a bundled map, and integrals of 2-positive maps -/
+
+/-- The sandwich `V ↦ A⋆ V A`, as a continuous linear map on `ℬ(H)`. -/
+noncomputable def sandwichCLM (A : H →L[ℂ] H) : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H) :=
+  ContinuousLinearMap.mulLeftRight ℂ (H →L[ℂ] H) (star A) A
+
+@[simp]
+lemma sandwichCLM_apply (A V : H →L[ℂ] H) : sandwichCLM A V = star A * V * A := rfl
+
+/-- A single sandwich is 2-positive. -/
+theorem isTwoPositive_sandwichCLM (A : H →L[ℂ] H) : IsTwoPositive (sandwichCLM A) :=
+  isTwoPositive_of_eq_sum_sandwich (s := ({0} : Finset ℕ)) (A := fun _ => A) (by simp)
+
+omit [CompleteSpace H] in
+/-- A nonnegative multiple of a 2-positive map is 2-positive. -/
+theorem IsTwoPositive.smul_of_nonneg (h : IsTwoPositive Φ) {r : ℝ} (hr : 0 ≤ r) :
+    IsTwoPositive (r • Φ) := by
+  intro X Y Z hXYZ u v
+  have hsum := h X Y Z hXYZ u v
+  have e : ∀ (T : H →L[ℂ] H) (x y : H), inner ℂ x (((r • Φ) T) y) = (r : ℂ) * inner ℂ x ((Φ T) y) :=
+    fun T x y => by
+      rw [smul_apply, RCLike.real_smul_eq_coe_smul (K := ℂ), smul_apply, inner_smul_right]
+      rfl
+  have e' : ∀ (T : H →L[ℂ] H) (x y : H),
+      inner ℂ (((r • Φ) T) y) x = (r : ℂ) * inner ℂ ((Φ T) y) x :=
+    fun T x y => by
+      rw [smul_apply, RCLike.real_smul_eq_coe_smul (K := ℂ), smul_apply, inner_smul_left]
+      simp
+  rw [e, e, e', e, ← mul_add, ← mul_add, ← mul_add]
+  exact mul_nonneg (Complex.zero_le_real.2 hr) hsum
+
+section Integral
+
+open MeasureTheory
+
+variable {α : Type*} [MeasurableSpace α] {μ : Measure α}
+
+/-- The form `T ↦ ⟪x, T y⟫` as a continuous linear functional on `ℬ(H)`. -/
+noncomputable def innerApplyCLM (x y : H) : (H →L[ℂ] H) →L[ℂ] ℂ :=
+  (innerSL ℂ x).comp (ContinuousLinearMap.apply ℂ H y)
+
+omit [CompleteSpace H] in
+@[simp]
+lemma innerApplyCLM_apply (x y : H) (T : H →L[ℂ] H) :
+    innerApplyCLM x y T = inner ℂ x (T y) := rfl
+
+/-- The form `T ↦ ⟪T y, x⟫`, which is only *real*-linear in `T`. -/
+noncomputable def innerApplyCLMFlip (x y : H) : (H →L[ℂ] H) →L[ℝ] ℂ :=
+  (Complex.conjCLE : ℂ →L[ℝ] ℂ).comp ((innerApplyCLM x y).restrictScalars ℝ)
+
+omit [CompleteSpace H] in
+@[simp]
+lemma innerApplyCLMFlip_apply (x y : H) (T : H →L[ℂ] H) :
+    innerApplyCLMFlip x y T = inner ℂ (T y) x := by
+  simp [innerApplyCLMFlip, inner_conj_symm]
+
+/-- **2-positivity passes to Bochner integrals.**  Taking `μ` to be `volume.restrict (Ioi 0)`
+and `F t` a weighted sandwich gives the integral form of route (c); see
+`norm_map_le_of_eq_integral_sandwich`. -/
+theorem isTwoPositive_of_eq_integral {F : α → (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)}
+    (hF : ∀ t, IsTwoPositive (F t))
+    (hint : ∀ V : H →L[ℂ] H, Integrable (fun t => F t V) μ)
+    (hΦ : ∀ V, Φ V = ∫ t, F t V ∂μ) : IsTwoPositive Φ := by
+  intro X Y Z hXYZ u v
+  have k1 : inner ℂ u ((Φ X) u) = ∫ t, inner ℂ u ((F t X) u) ∂μ := by
+    rw [hΦ]; exact ((innerApplyCLM u u).integral_comp_comm (hint X)).symm
+  have k2 : inner ℂ u ((Φ Y) v) = ∫ t, inner ℂ u ((F t Y) v) ∂μ := by
+    rw [hΦ]; exact ((innerApplyCLM u v).integral_comp_comm (hint Y)).symm
+  have k3 : inner ℂ ((Φ Y) v) u = ∫ t, inner ℂ ((F t Y) v) u ∂μ := by
+    rw [hΦ]
+    simpa using ((innerApplyCLMFlip u v).integral_comp_comm (hint Y)).symm
+  have k4 : inner ℂ v ((Φ Z) v) = ∫ t, inner ℂ v ((F t Z) v) ∂μ := by
+    rw [hΦ]; exact ((innerApplyCLM v v).integral_comp_comm (hint Z)).symm
+  have i1 : Integrable (fun t => inner ℂ u ((F t X) u)) μ :=
+    (innerApplyCLM u u).integrable_comp (hint X)
+  have i2 : Integrable (fun t => inner ℂ u ((F t Y) v)) μ :=
+    (innerApplyCLM u v).integrable_comp (hint Y)
+  have i3 : Integrable (fun t => inner ℂ ((F t Y) v) u) μ := by
+    simpa using (innerApplyCLMFlip u v).integrable_comp (hint Y)
+  have i4 : Integrable (fun t => inner ℂ v ((F t Z) v)) μ :=
+    (innerApplyCLM v v).integrable_comp (hint Z)
+  have hsplit : ∫ t, inner ℂ u ((F t X) u) ∂μ + ∫ t, inner ℂ u ((F t Y) v) ∂μ
+      + ∫ t, inner ℂ ((F t Y) v) u ∂μ + ∫ t, inner ℂ v ((F t Z) v) ∂μ
+      = ∫ t, (inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
+          + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v)) ∂μ := by
+    have j2 : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)) μ := i1.add i2
+    have j3 : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
+        + inner ℂ ((F t Y) v) u) μ := j2.add i3
+    rw [integral_add j3 i4, integral_add j2 i3, integral_add i1 i2]
+  rw [k1, k2, k3, k4, hsplit]
+  have hg : ∀ t, (0 : ℂ) ≤ inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
+      + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v) := fun t => hF t X Y Z hXYZ u v
+  have hgi : Integrable (fun t => inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
+      + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v)) μ := ((i1.add i2).add i3).add i4
+  rw [RCLike.nonneg_iff]
+  refine ⟨?_, ?_⟩
+  · rw [← integral_re hgi]
+    exact integral_nonneg fun t => (RCLike.nonneg_iff.1 (hg t)).1
+  · rw [← integral_im hgi]
+    have hz : (fun t => RCLike.im (inner ℂ u ((F t X) u) + inner ℂ u ((F t Y) v)
+        + inner ℂ ((F t Y) v) u + inner ℂ v ((F t Z) v))) = fun _ => (0 : ℝ) :=
+      funext fun t => (RCLike.nonneg_iff.1 (hg t)).2
+    rw [hz, integral_zero]
+
+/-- **Route (c) for an integral of sandwiches.**  With `μ = volume.restrict (Ioi 0)` this is
+`Φ V = ∫ t in Ioi 0, w t • (A t)⋆ V (A t)`. -/
+theorem norm_map_le_of_eq_integral_sandwich {w : α → ℝ} {A : α → H →L[ℂ] H}
+    (hw : ∀ t, 0 ≤ w t)
+    (hint : ∀ V : H →L[ℂ] H, Integrable (fun t => w t • (star (A t) * V * A t)) μ)
+    (hΦ : ∀ V, Φ V = ∫ t, w t • (star (A t) * V * A t) ∂μ) (V : H →L[ℂ] H) :
+    ‖Φ V‖ ≤ ‖Φ 1‖ * ‖V‖ :=
+  (isTwoPositive_of_eq_integral (F := fun t => w t • sandwichCLM (A t))
+    (fun t => (isTwoPositive_sandwichCLM (A t)).smul_of_nonneg (hw t))
+    (by simpa using hint) (by simpa using hΦ)).norm_map_le V
+
+end Integral
 
 end OperatorPositiveMap
