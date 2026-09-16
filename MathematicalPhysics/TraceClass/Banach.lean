@@ -205,23 +205,42 @@ theorem rankOne_mul_rankOne (y x w v : H) :
   simp only [mul_apply_eq_comp, rankOne_apply, inner_smul_right, smul_smul, smul_apply]
   ring_nf
 
-/-- A rank-one projection is self-adjoint. -/
-theorem star_rankOne_self (u : H) : star (rankOne u u) = rankOne u u := by
+/-- **The adjoint of `|x⟩⟨y|` is `|y⟩⟨x|`.** -/
+theorem star_rankOne (y x : H) : star (rankOne y x) = rankOne x y := by
   rw [ContinuousLinearMap.star_eq_adjoint]
   symm
   rw [ContinuousLinearMap.eq_adjoint_iff]
-  intro x y
+  intro z w
   simp only [rankOne_apply, inner_smul_left, inner_smul_right]
   rw [inner_conj_symm]
   ring
 
-/-- `|u⟩⟨u|` is a positive operator, being `P⋆P` for the projection `P` it is. -/
-theorem rankOne_nonneg {u : H} (hu : ‖u‖ = 1) : 0 ≤ rankOne u u := by
-  have h : rankOne u u = star (rankOne u u) * rankOne u u := by
-    rw [star_rankOne_self, rankOne_mul_rankOne, inner_self_eq_norm_sq_to_K, hu]
+/-- A rank-one projection is self-adjoint. -/
+theorem star_rankOne_self (u : H) : star (rankOne u u) = rankOne u u := star_rankOne u u
+
+/-- **`|u⟩⟨u| ≥ 0` for an arbitrary vector**, not only a unit one: normalise `u` to `v` and
+write `|u⟩⟨u| = |u⟩⟨v|⋆ |u⟩⟨v|`. -/
+theorem rankOne_self_nonneg (u : H) : 0 ≤ rankOne u u := by
+  rcases eq_or_ne u 0 with rfl | hu
+  · have h0 : rankOne (0 : H) (0 : H) = 0 := by
+      ext z
+      simp [rankOne_apply]
+    rw [h0]
+  have hu0 : ‖u‖ ≠ 0 := norm_ne_zero_iff.mpr hu
+  set v : H := (‖u‖⁻¹ : ℝ) • u with hv
+  have hvnorm : ‖v‖ = 1 := by
+    rw [hv, norm_smul, Real.norm_eq_abs, abs_of_nonneg (inv_nonneg.mpr (norm_nonneg u))]
+    field_simp
+  have h : rankOne u u = star (rankOne u v) * rankOne u v := by
+    rw [star_rankOne, rankOne_mul_rankOne, inner_self_eq_norm_sq_to_K, hvnorm]
     norm_num
   rw [h]
   exact star_mul_self_nonneg _
+
+set_option linter.unusedVariables false in
+/-- `|u⟩⟨u|` is a positive operator, being `P⋆P` for the projection `P` it is.  The unit-vector
+case of `rankOne_self_nonneg`, kept because it is what the statements below quote. -/
+theorem rankOne_nonneg {u : H} (hu : ‖u‖ = 1) : 0 ≤ rankOne u u := rankOne_self_nonneg u
 
 /-- **A rank-one projection has unit trace norm**: its diagonal entries are `|⟪u, eᵢ⟫|²`, which
 Parseval sums to `‖u‖² = 1`. -/
@@ -445,6 +464,34 @@ omit [CompleteSpace H] in
 @[simp] theorem rankOne_zero_left (x : H) : rankOne (0 : H) x = 0 := by
   ext z
   simp [rankOne_apply]
+
+omit [CompleteSpace H] in
+/-- Scaling both slots of `|u⟩⟨u|` by a real number. -/
+theorem rankOne_real_smul_self (r : ℝ) (u : H) :
+    rankOne ((r : ℝ) • u) ((r : ℝ) • u) = ((r ^ 2 : ℝ) : ℂ) • rankOne u u := by
+  have h2 : rankOne u ((r : ℝ) • u) = ((r : ℝ) : ℂ) • rankOne u u := by
+    refine ContinuousLinearMap.ext fun z => ?_
+    rw [rankOne_apply, smul_apply, rankOne_apply,
+      RCLike.real_smul_eq_coe_smul (K := ℂ) r u, smul_comm]
+    rfl
+  rw [rankOne_real_smul_left, h2, smul_smul, ← Complex.ofReal_mul]
+  norm_num [sq]
+
+/-- **`tr |u⟩⟨u| = ‖u‖²`** for an arbitrary vector. -/
+theorem trace_rankOne_self (u : H) : trace (rankOne u u) = ((‖u‖ ^ 2 : ℝ) : ℂ) := by
+  rcases eq_or_ne u 0 with rfl | hu
+  · simp
+  have hu0 : ‖u‖ ≠ 0 := norm_ne_zero_iff.mpr hu
+  set w : H := (‖u‖⁻¹ : ℝ) • u with hw
+  have hwnorm : ‖w‖ = 1 := by
+    rw [hw, norm_smul, Real.norm_eq_abs, abs_of_nonneg (inv_nonneg.mpr (norm_nonneg u))]
+    field_simp
+  have hk : ((‖u‖ : ℝ)) • w = u := by
+    rw [hw, smul_smul, mul_inv_cancel₀ hu0, one_smul]
+  conv_lhs => rw [← hk]
+  rw [rankOne_real_smul_self, trace_smul, trace_rankOne hwnorm, inner_self_eq_norm_sq_to_K,
+    hwnorm]
+  norm_num
 
 /-- **`‖ |x⟩⟨y| ‖₁ ≤ ‖y‖ ‖x‖`** for arbitrary vectors: normalise the bra vector and use
 `traceNorm_rankOne_self` together with the ideal bound. -/
