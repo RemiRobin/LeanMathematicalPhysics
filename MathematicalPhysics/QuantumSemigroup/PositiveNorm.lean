@@ -7,11 +7,62 @@ import MathematicalPhysics.TraceClass.Defs
 import Mathlib.Analysis.CStarAlgebra.PositiveLinearMap
 
 /-!
-# A positive map on `ℬ(H)` attains its norm at the identity
+# A positive map on `ℬ(H)` and its norm at the identity
 
-Placeholder docstring.
+The fact this file is about: for a linear `Φ : ℬ(H) → ℬ(H)` sending the positive cone into
+itself, `‖Φ‖ = ‖Φ 1‖`, and in particular `‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖` for **every** `V`.  Only the
+inequality is needed downstream: it turns a bound on the positive cone into a bound on the whole
+space *with the same constant*, which is what the rest of the development is blocked on.
+
+## What is proved here, and what is not
+
+Three classical routes exist.  Here is exactly how far each one gets with the Mathlib of this
+project.
+
+**(a) Russo–Dye** (Paulsen, *Completely Bounded Maps and Operator Algebras*, Cor. 2.9).  Mathlib
+has `PositiveLinearMap.norm_apply_le_of_nonneg`, which is the statement *restricted to the
+positive cone*, with the sharp constant.  From it we get here, with the same constant:
+
+* `IsPositiveMap.norm_map_le_of_nonneg` — `0 ≤ V`;
+* `IsPositiveMap.norm_map_le_of_isSelfAdjoint` — `V` self-adjoint;
+* `IsPositiveMap.norm_map_le_two_mul_mul` — arbitrary `V`, but with a factor `2`.
+
+Removing that factor `2` is *exactly* the Russo–Dye corollary, and it is **not proved here**.
+Mathlib has `CStarAlgebra.exists_sum_four_unitary` and `CStarAlgebra.span_unitary` (the unitaries
+span), but **not** the Russo–Dye theorem itself — that the closed unit ball is the closed convex
+hull of the unitaries — and not the fact that a positive map on a commutative C⋆-algebra is
+completely positive.  Both are needed for the sharp constant on general `V`, and both are
+substantial theorems.  There is no `RussoDye` anywhere in Mathlib.
+
+**(b) Kadison–Schwarz, via the `2 × 2` trick.**  This *is* proved here, at the price of an extra
+hypothesis: `IsTwoPositive`.  `IsTwoPositive.opNorm_eq_norm_map_one` gives `‖Φ‖ = ‖Φ 1‖` and
+`IsTwoPositive.norm_map_le` gives `‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖`, both with the sharp constant, for every
+`V`.  The `2 × 2` matrices are not built as operators on `H ⊕ H`; a matrix `[[X, Y], [Y⋆, Z]]` is
+represented by its quadratic form, `IsPosForm X Y Z`, which is all the argument ever uses.
+Mathlib does have `CStarMatrix` and `CompletelyPositiveMap`, but `CompletelyPositiveMapClass` is
+phrased for *all* `n` at once and carries no norm estimate, so it is not usable as the `n = 2`
+hypothesis here.
+
+**(c) The elementary route for Kraus-type maps.**  `isTwoPositive_of_eq_sum_sandwich` shows that
+any `Φ` with `Φ V = ∑ i ∈ s, (A i)⋆ V (A i)` is 2-positive — the image quadratic form at `(u, v)`
+is the sum of the original ones at `(A i u, A i v)` — so `norm_map_le_of_eq_sum_sandwich` gives
+`‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖` for such maps with **no** extra hypothesis.  This is the concrete case that
+motivated the file, and it is unconditional.
+
+## Main results
+
+* `IsPositiveMap.norm_map_le_of_isSelfAdjoint`, `IsPositiveMap.norm_map_le_two_mul_mul`.
+* `IsTwoPositive.norm_map_le`, `IsTwoPositive.opNorm_eq_norm_map_one`.
+* `isTwoPositive_of_eq_sum_sandwich`, `norm_map_le_of_eq_sum_sandwich`.
+
+## Flagged for a better home
+
+`norm_le_of_neg_algebraMap_le` and `norm_le_norm_of_neg_le_of_le` ("`-c ≤ a ≤ c` with `0 ≤ c`
+implies `‖a‖ ≤ ‖c‖`") are statements about an arbitrary unital C⋆-algebra with nothing to do with
+`ℬ(H)`.  They belong next to `CStarAlgebra.norm_le_norm_of_nonneg_of_le` in
+`Mathlib/Analysis/CStarAlgebra/ContinuousFunctionalCalculus/Order.lean`; Mathlib has the
+`0 ≤ a ≤ b` version but not the two-sided one.
 -/
-
 open scoped InnerProductSpace ComplexOrder
 
 namespace OperatorPositiveMap
@@ -159,5 +210,219 @@ theorem norm_map_le_two_mul_mul (hΦ : IsPositiveMap Φ) (V : H →L[ℂ] H) :
     norm_nonneg (Φ (imaginaryPart V : H →L[ℂ] H))]
 
 end IsPositiveMap
+
+/-! ### Two-positivity and the Kadison–Schwarz bound -/
+
+omit [CompleteSpace H] in
+/-- A nonnegative complex number is the cast of its real part. -/
+lemma ofReal_re_of_nonneg {w : ℂ} (hw : (0 : ℂ) ≤ w) : ((RCLike.re w : ℝ) : ℂ) = w :=
+  Complex.ext (by simp) (by simpa using ((RCLike.nonneg_iff (K := ℂ)).1 hw).2.symm)
+
+omit [CompleteSpace H] in
+/-- `⟪w, w⟫ ≥ 0` as a complex number, for the `ComplexOrder`. -/
+lemma zero_le_inner_self (w : H) : (0 : ℂ) ≤ inner ℂ w w := by
+  rw [RCLike.nonneg_iff]
+  exact ⟨inner_self_nonneg, by simp [← Complex.ofReal_pow]⟩
+
+variable {X Y Z : H →L[ℂ] H}
+
+/-- `IsPosForm X Y Z` says that the `2 × 2` operator matrix `[[X, Y], [Y⋆, Z]]`, read as an
+operator on `H ⊕ H`, is positive: its quadratic form at `(u, v)` is `≥ 0`.  Writing the
+off-diagonal entries as `Y` and `Y⋆` is not a restriction — positivity forces it. -/
+def IsPosForm (X Y Z : H →L[ℂ] H) : Prop :=
+  ∀ u v : H, (0 : ℂ) ≤ inner ℂ u (X u) + inner ℂ u (Y v) + inner ℂ (Y v) u + inner ℂ v (Z v)
+
+omit [CompleteSpace H] in
+/-- The top-left entry of a positive `2 × 2` operator matrix is positive. -/
+lemma IsPosForm.nonneg_left (h : IsPosForm X Y Z) : 0 ≤ X :=
+  nonneg_of_forall_inner_nonneg fun u => by simpa using h u 0
+
+omit [CompleteSpace H] in
+/-- The bottom-right entry of a positive `2 × 2` operator matrix is positive. -/
+lemma IsPosForm.nonneg_right (h : IsPosForm X Y Z) : 0 ≤ Z :=
+  nonneg_of_forall_inner_nonneg fun v => by simpa using h 0 v
+
+omit [CompleteSpace H] in
+/-- A positive operator gives a positive diagonal `2 × 2` matrix. -/
+lemma isPosForm_diagonal (hX : 0 ≤ X) : IsPosForm X 0 0 := fun u _ => by
+  simpa using ((ContinuousLinearMap.nonneg_iff_isPositive _).1 hX).inner_nonneg_right u
+
+/-- The matrix `[[1, a], [a⋆, a⋆ a]]` is positive: its form at `(u, v)` is `‖u + a v‖ ^ 2`.
+This is the whole mechanism of the Kadison–Schwarz inequality. -/
+lemma isPosForm_one_star_mul_self (a : H →L[ℂ] H) : IsPosForm 1 a (star a * a) := by
+  intro u v
+  have h1 : inner ℂ u ((1 : H →L[ℂ] H) u) = inner ℂ u u := by simp
+  have h2 : inner ℂ v ((star a * a) v) = inner ℂ (a v) (a v) := by
+    rw [mul_apply_eq_comp]
+    simp only [ContinuousLinearMap.star_eq_adjoint]
+    exact ContinuousLinearMap.adjoint_inner_right a v (a v)
+  rw [h1, h2, ← inner_add_add_self]
+  exact zero_le_inner_self _
+
+/-- **Cauchy–Schwarz for a positive `2 × 2` operator matrix**: `|⟪u, Y v⟫| ^ 2` is bounded by
+the product of the two diagonal quadratic forms. -/
+lemma IsPosForm.norm_inner_sq_le (h : IsPosForm X Y Z) (u v : H) :
+    ‖inner ℂ u (Y v)‖ ^ 2
+      ≤ RCLike.re (inner ℂ u (X u)) * RCLike.re (inner ℂ v (Z v)) := by
+  set z : ℂ := inner ℂ u (Y v) with hzdef
+  set A : ℝ := RCLike.re (inner ℂ u (X u)) with hAdef
+  set C : ℝ := RCLike.re (inner ℂ v (Z v)) with hCdef
+  have hA0 : 0 ≤ A := re_inner_nonneg_of_nonneg h.nonneg_left u
+  have hC0 : 0 ≤ C := re_inner_nonneg_of_nonneg h.nonneg_right v
+  have hXu : inner ℂ u (X u) = (A : ℂ) :=
+    (ofReal_re_of_nonneg
+      (((ContinuousLinearMap.nonneg_iff_isPositive _).1 h.nonneg_left).inner_nonneg_right u)).symm
+  have hZv : inner ℂ v (Z v) = (C : ℂ) :=
+    (ofReal_re_of_nonneg
+      (((ContinuousLinearMap.nonneg_iff_isPositive _).1 h.nonneg_right).inner_nonneg_right v)).symm
+  have key : ∀ t : ℝ, 0 ≤ A - 2 * (t * ‖z‖ ^ 2) + t ^ 2 * ‖z‖ ^ 2 * C := by
+    intro t
+    set lam : ℂ := -(t : ℂ) * (starRingEnd ℂ) z with hlam
+    have hzz : (starRingEnd ℂ) z * z = ((‖z‖ ^ 2 : ℝ) : ℂ) := by
+      rw [mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+    have hll : (starRingEnd ℂ) lam * lam = ((t ^ 2 * ‖z‖ ^ 2 : ℝ) : ℂ) := by
+      rw [mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq, hlam]
+      norm_cast
+      simp [Complex.norm_real, mul_pow, sq_abs]
+    have e1 : inner ℂ u (Y (lam • v)) = lam * z := by
+      rw [map_smul, inner_smul_right]
+    have e2 : inner ℂ (Y (lam • v)) u = (starRingEnd ℂ) (lam * z) := by
+      rw [← e1, inner_conj_symm]
+    have e3 : inner ℂ (lam • v) (Z (lam • v))
+        = ((starRingEnd ℂ) lam * lam) * inner ℂ v (Z v) := by
+      rw [map_smul, inner_smul_left, inner_smul_right, ← mul_assoc]
+    have e4 : lam * z = ((-(t * ‖z‖ ^ 2) : ℝ) : ℂ) := by
+      rw [hlam, mul_assoc, hzz]; push_cast; ring
+    have hh := h u (lam • v)
+    rw [hXu, e1, e2, e3, hZv, hll, e4, Complex.conj_ofReal] at hh
+    have ecast : ((A : ℂ) + ((-(t * ‖z‖ ^ 2) : ℝ) : ℂ) + ((-(t * ‖z‖ ^ 2) : ℝ) : ℂ)
+        + ((t ^ 2 * ‖z‖ ^ 2 : ℝ) : ℂ) * (C : ℂ))
+        = ((A - 2 * (t * ‖z‖ ^ 2) + t ^ 2 * ‖z‖ ^ 2 * C : ℝ) : ℂ) := by push_cast; ring
+    rw [ecast] at hh
+    exact Complex.zero_le_real.1 hh
+  rcases eq_or_lt_of_le (norm_nonneg z) with hz0 | hz0
+  · rw [← hz0]
+    simpa using mul_nonneg hA0 hC0
+  · rcases eq_or_lt_of_le hC0 with hC1 | hC1
+    · exfalso
+      have hzs : (0 : ℝ) < ‖z‖ ^ 2 := by positivity
+      have hk := key ((A + 1) / ‖z‖ ^ 2)
+      rw [← hC1] at hk
+      rw [div_mul_cancel₀ _ (ne_of_gt hzs)] at hk
+      simp only [mul_zero] at hk
+      linarith
+    · have hk := key C⁻¹
+      have hCne : C ≠ 0 := ne_of_gt hC1
+      have hrw : C⁻¹ ^ 2 * ‖z‖ ^ 2 * C = C⁻¹ * ‖z‖ ^ 2 := by field_simp
+      rw [hrw] at hk
+      have hle : ‖z‖ ^ 2 * C⁻¹ ≤ A := by linarith
+      have h2 := mul_le_mul_of_nonneg_right hle hC1.le
+      rw [mul_assoc, inv_mul_cancel₀ hCne, mul_one] at h2
+      exact h2
+
+/-- A **2-positive** map: it carries positive `2 × 2` operator matrices to positive ones.
+This is strictly stronger than `IsPositiveMap` (see `IsTwoPositive.isPositiveMap`), and it is
+what the Kadison–Schwarz route to `‖Φ‖ = ‖Φ 1‖` needs. -/
+def IsTwoPositive (Φ : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H)) : Prop :=
+  ∀ X Y Z : H →L[ℂ] H, IsPosForm X Y Z → IsPosForm (Φ X) (Φ Y) (Φ Z)
+
+namespace IsTwoPositive
+
+omit [CompleteSpace H] in
+lemma isPositiveMap (h : IsTwoPositive Φ) : IsPositiveMap Φ := fun V hV =>
+  (h V 0 0 (isPosForm_diagonal hV)).nonneg_left
+
+/-- **Kadison–Schwarz.**  A 2-positive map attains its norm at the identity: the `2 × 2`
+matrix `[[1, a], [a⋆, a⋆ a]]` is positive, so its image is, and Cauchy–Schwarz for the image
+gives `|⟪u, Φ a v⟫| ^ 2 ≤ ⟪u, Φ 1 u⟫ ⟪v, Φ (a⋆ a) v⟫ ≤ ‖Φ 1‖ ^ 2 ‖a‖ ^ 2 ‖u‖ ^ 2 ‖v‖ ^ 2`. -/
+theorem norm_map_le (h : IsTwoPositive Φ) (a : H →L[ℂ] H) : ‖Φ a‖ ≤ ‖Φ 1‖ * ‖a‖ := by
+  have hpos := h.isPositiveMap
+  have hform := h 1 a (star a * a) (isPosForm_one_star_mul_self a)
+  have hstar : (0 : H →L[ℂ] H) ≤ star a * a := star_mul_self_nonneg a
+  have hna : ‖Φ (star a * a)‖ ≤ ‖Φ 1‖ * (‖a‖ * ‖a‖) := by
+    have := hpos.norm_map_le_of_nonneg hstar
+    rwa [CStarRing.norm_star_mul_self] at this
+  -- the two diagonal quadratic forms
+  have hdiag : ∀ (T : H →L[ℂ] H) (w : H), RCLike.re (inner ℂ w (T w)) ≤ ‖T‖ * ‖w‖ ^ 2 := by
+    intro T w
+    calc RCLike.re (inner ℂ w (T w)) ≤ ‖inner ℂ w (T w)‖ := RCLike.re_le_norm _
+      _ ≤ ‖w‖ * ‖T w‖ := norm_inner_le_norm _ _
+      _ ≤ ‖w‖ * (‖T‖ * ‖w‖) := by gcongr; exact T.le_opNorm w
+      _ = ‖T‖ * ‖w‖ ^ 2 := by ring
+  have hbil : ∀ u v : H, ‖inner ℂ u (Φ a v)‖ ≤ ‖Φ 1‖ * ‖a‖ * ‖u‖ * ‖v‖ := by
+    intro u v
+    have h1 : RCLike.re (inner ℂ u ((Φ 1) u)) ≤ ‖Φ 1‖ * ‖u‖ ^ 2 := hdiag _ _
+    have h2 : RCLike.re (inner ℂ v ((Φ (star a * a)) v)) ≤ (‖Φ 1‖ * (‖a‖ * ‖a‖)) * ‖v‖ ^ 2 :=
+      (hdiag _ _).trans (by have := norm_nonneg v; nlinarith [sq_nonneg ‖v‖])
+    have h3 := hform.norm_inner_sq_le u v
+    have h4 : ‖inner ℂ u (Φ a v)‖ ^ 2 ≤ (‖Φ 1‖ * ‖a‖ * ‖u‖ * ‖v‖) ^ 2 := by
+      refine h3.trans ?_
+      have hA := re_inner_nonneg_of_nonneg hform.nonneg_left u
+      have hC := re_inner_nonneg_of_nonneg hform.nonneg_right v
+      nlinarith [norm_nonneg (Φ 1), norm_nonneg a, sq_nonneg ‖u‖, sq_nonneg ‖v‖]
+    exact le_of_pow_le_pow_left₀ two_ne_zero (by positivity) h4
+  refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun v => ?_
+  have hw : ‖inner ℂ (Φ a v) ((Φ a) v)‖ = ‖(Φ a) v‖ ^ 2 := by
+    rw [inner_self_eq_norm_sq_to_K]
+    simp [norm_pow]
+  have h5 := hbil ((Φ a) v) v
+  rw [hw] at h5
+  rcases eq_or_lt_of_le (norm_nonneg ((Φ a) v)) with h0 | h0
+  · rw [← h0]; positivity
+  · nlinarith
+
+/-- A 2-positive map has operator norm at most `‖Φ 1‖`. -/
+theorem opNorm_le (h : IsTwoPositive Φ) : ‖Φ‖ ≤ ‖Φ 1‖ :=
+  ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg _) h.norm_map_le
+
+/-- **A 2-positive map attains its norm at the identity**: `‖Φ‖ = ‖Φ 1‖`. -/
+theorem opNorm_eq_norm_map_one [Nontrivial H] (h : IsTwoPositive Φ) : ‖Φ‖ = ‖Φ 1‖ := by
+  refine le_antisymm h.opNorm_le ?_
+  have h1 : ‖(1 : H →L[ℂ] H)‖ = 1 := by
+    simp [ContinuousLinearMap.one_def, ContinuousLinearMap.norm_id (𝕜 := ℂ) (E := H)]
+  have h2 := Φ.le_opNorm 1
+  rwa [h1, mul_one] at h2
+
+end IsTwoPositive
+
+/-! ### Sums of sandwiches are 2-positive -/
+
+variable {ι : Type*}
+
+/-- A finite sum of sandwiches `V ↦ ∑ i, (A i)⋆ V (A i)` is 2-positive: the quadratic form of
+the image matrix at `(u, v)` is the sum of the quadratic forms of the original matrix at the
+points `(A i u, A i v)`. -/
+theorem isTwoPositive_of_eq_sum_sandwich {s : Finset ι} {A : ι → H →L[ℂ] H}
+    (hΦ : ∀ V, Φ V = ∑ i ∈ s, star (A i) * V * A i) : IsTwoPositive Φ := by
+  have key₁ : ∀ (W : H →L[ℂ] H) (x y : H),
+      inner ℂ x ((Φ W) y) = ∑ i ∈ s, inner ℂ (A i x) (W (A i y)) := by
+    intro W x y
+    rw [hΦ]
+    simp only [sum_apply, inner_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [mul_apply_eq_comp, mul_apply_eq_comp]
+    simp only [ContinuousLinearMap.star_eq_adjoint]
+    exact ContinuousLinearMap.adjoint_inner_right (A i) x (W (A i y))
+  have key₂ : ∀ (W : H →L[ℂ] H) (x y : H),
+      inner ℂ ((Φ W) x) y = ∑ i ∈ s, inner ℂ (W (A i x)) (A i y) := by
+    intro W x y
+    rw [hΦ]
+    simp only [sum_apply, sum_inner]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [mul_apply_eq_comp, mul_apply_eq_comp]
+    simp only [ContinuousLinearMap.star_eq_adjoint]
+    exact ContinuousLinearMap.adjoint_inner_left (A i) y (W (A i x))
+  intro X Y Z hXYZ u v
+  rw [key₁ X u u, key₁ Y u v, key₂ Y v u, key₁ Z v v, ← Finset.sum_add_distrib,
+    ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  exact Finset.sum_nonneg fun i _ => hXYZ (A i u) (A i v)
+
+/-- **Route (c), unconditionally**: for a map of the form `V ↦ ∑ i, (A i)⋆ V (A i)` — the
+Kraus form of a quantum channel's dual — one has `‖Φ V‖ ≤ ‖Φ 1‖ ‖V‖` with no extra
+hypothesis. -/
+theorem norm_map_le_of_eq_sum_sandwich {s : Finset ι} {A : ι → H →L[ℂ] H}
+    (hΦ : ∀ V, Φ V = ∑ i ∈ s, star (A i) * V * A i) (V : H →L[ℂ] H) :
+    ‖Φ V‖ ≤ ‖Φ 1‖ * ‖V‖ :=
+  (isTwoPositive_of_eq_sum_sandwich hΦ).norm_map_le V
 
 end OperatorPositiveMap
