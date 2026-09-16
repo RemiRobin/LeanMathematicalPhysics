@@ -208,29 +208,6 @@ theorem exists_seq_tendsto_generator_implemented (b : HilbertBasis ℕ ℂ H)
   exists_seq_tendsto_generator (genRankOneSpan_le_genDomain b) (dense_genRankOneSpan b)
     (fun _t ht _y hy => implemented_apply_mem_genRankOneSpan b ht hy) x
 
-end C0Semigroup
-
-/-! ### Sandwiching a matrix unit -/
-
-namespace TraceClassOp
-
-/-- **`V |u⟩⟨v| W = |V u⟩⟨W⋆ v|`.**  The right factor acts on the bra slot through its adjoint.
-
-FLAG: this belongs next to `TraceClassOp.sandwich`, in `MathematicalPhysics.TraceClass.Sandwich`;
-it is stated here only because that file may not be touched by this change. -/
-theorem sandwich_mkRankOne (V W : H →L[ℂ] H) (v u : H) :
-    TraceClassOp.sandwich V W (TraceClassOp.mkRankOne v u)
-      = TraceClassOp.mkRankOne (star W v) (V u) := by
-  refine TraceClassOp.toCLM_injective ?_
-  rw [TraceClassOp.toCLM_sandwich, TraceClassOp.toCLM_mkRankOne, TraceClassOp.toCLM_mkRankOne]
-  ext z
-  simp only [mul_apply_eq_comp, rankOne_apply, map_smul, ContinuousLinearMap.star_eq_adjoint]
-  rw [ContinuousLinearMap.adjoint_inner_left]
-
-end TraceClassOp
-
-namespace C0Semigroup
-
 /-! ### A closed linear condition is decided on the matrix units -/
 
 /-- **A pair of bounded operators that satisfies the generator relation on every matrix unit

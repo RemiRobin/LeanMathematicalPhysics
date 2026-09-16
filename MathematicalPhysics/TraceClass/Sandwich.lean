@@ -33,6 +33,7 @@ Isolating it here keeps those two developments from each defining their own copy
 * `TraceClassOp.sandwich_one` and `TraceClassOp.sandwich_comp` — sandwiching is a
   (contravariant in the right slot) monoid action: `sandwich 1 1 = id` and
   `sandwich V R ∘ sandwich V' R' = sandwich (V V') (R' R)`.
+* `TraceClassOp.sandwich_mkRankOne` — `V |u⟩⟨v| W = |V u⟩⟨W⋆ v|`.
 * `TraceClassOp.trace_sandwich` — `tr (V x R) = tr (R V x)`, cyclicity in the form that makes
   `tr (𝓛 x) = 0` fall out.
 -/
@@ -92,6 +93,16 @@ theorem norm_sandwich_le (V R : H →L[ℂ] H) : ‖sandwich (H := H) V R‖ ≤
 /-- The same bound, applied to a point. -/
 theorem norm_sandwich_apply_le (V R : H →L[ℂ] H) (x : TraceClassOp H) :
     ‖sandwich V R x‖ ≤ ‖V‖ * ‖R‖ * ‖x‖ := norm_sandwichₗ_le V R x
+
+/-- **`V |u⟩⟨v| W = |V u⟩⟨W⋆ v|`.**  The right factor acts on the bra slot through its
+adjoint. -/
+theorem sandwich_mkRankOne (V W : H →L[ℂ] H) (v u : H) :
+    sandwich V W (mkRankOne v u) = mkRankOne (star W v) (V u) := by
+  refine toCLM_injective ?_
+  rw [toCLM_sandwich, toCLM_mkRankOne, toCLM_mkRankOne]
+  ext z
+  simp only [mul_apply_eq_comp, rankOne_apply, map_smul, ContinuousLinearMap.star_eq_adjoint]
+  rw [ContinuousLinearMap.adjoint_inner_left]
 
 @[simp] theorem sandwich_one : sandwich (H := H) 1 1 = ContinuousLinearMap.id ℂ (TraceClassOp H) :=
   ContinuousLinearMap.ext fun x => toCLM_injective <| by simp
