@@ -180,27 +180,30 @@ using `ℝ≥0`.
 and the type depends on it. Switching to `ℝ≥0` is mechanical but touches every signature; it was
 not done.
 
-### 3.5 Two parallel layers, real self-adjoint and complex — and the real one is now redundant
+### 3.5 The development is complex throughout; the real self-adjoint route was removed
 
-The paper works throughout on the real Banach space `𝒯_{1,sa}`, and this development first
-followed it because the factor `2` in the Cartesian decomposition looked like a genuine
-obstruction (`PAPER_DIFF.md` §5). It is not: the duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` plus Kadison–Schwarz
-gives the sharp bound on the complex space, and **the whole of Theorem 3.1 is now proved there**
-(`Bosonic/SharpResolvent.lean`, `Bosonic/SobolevComplex.lean`, `Bosonic/JumpTwoPositive.lean`,
-`Bosonic/Theorem31Steps.lean`).
+The paper works on the real Banach space `𝒯_{1,sa}` throughout, and this development first followed
+it, because the factor `2` in the Cartesian decomposition looked like a structural obstruction to
+working over `ℂ` (`PAPER_DIFF.md` §5). It is not. The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` together with
+"a 2-positive map on `ℬ(ℋ)` attains its norm at `1`" gives
+`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` — a bound on the positive cone extends to the
+whole complex trace class with the **same** constant — and the whole of Theorem 3.1 follows over
+`ℂ` (`Bosonic/SharpResolvent.lean`, `SobolevComplex.lean`, `JumpTwoPositive.lean`,
+`Theorem31Steps.lean`).
 
-**Consequence, and a decision for the repository owner.** The real layer —
-`TraceClass/SelfAdjoint.lean`, `Bosonic/SobolevSelfAdjoint.lean`, `Bosonic/Theorem31Sa.lean`,
-about 1 650 lines — now proves *strictly less* than the complex layer: it reaches Lemmas 3.3 and
-3.4, but its `DeltaSobolevGeneratesSa` is still an undischarged hypothesis, whereas the complex
-`DeltaSobolevGenerates` is proved. It can be deleted with no loss. It is kept only because
-deleting it is the owner's call, not the formaliser's; treat the duplication as pending removal
-rather than as a design decision.
+A parallel real self-adjoint layer existed for a while and reached Lemmas 3.3 and 3.4, but never
+discharged its final hypothesis, so it proved strictly less than the complex one. It was deleted
+(`TraceClass/SelfAdjoint.lean`, `Bosonic/SobolevSelfAdjoint.lean`, `Bosonic/Theorem31Sa.lean`,
+about 1 650 lines); the history is in git.
 
-*What is worth salvaging if it goes.* `TraceClass/SelfAdjoint.lean`'s
-`norm_apply_le_mul_of_isSelfAdjoint` (a cone bound extends to self-adjoint elements with the same
-constant, by Jordan) is a clean general fact that does not depend on 2-positivity, and the
-self-adjoint real Banach space structure is reusable. The `Bosonic/*Sa.lean` files are not.
+*Debatable.* Three things went with it that were not application-specific and that a reader might
+want back: `isClosed_setOf_isSelfAdjoint` and completeness of `selfAdjoint` for a
+`NormedStarGroup` (both Mathlib candidates in their own right), and
+`norm_apply_le_mul_of_isSelfAdjoint` — a cone bound extends to *self-adjoint* elements with the
+same constant, by Jordan, with **no** 2-positivity hypothesis. That last one is strictly weaker
+than the duality theorem but has a much cheaper proof and no hypothesis on the dual, so it is the
+right tool whenever the map's dual is unknown. If any of this is ever needed again, take it from
+git rather than reproving it.
 
 ### 3.6 What is deliberately not formalised
 
@@ -297,8 +300,9 @@ Each is proved here, general, and independent of the application:
 * The Trotter product formula for bounded generators, and Trotter–Kato.
 * `LinearPMap`: a core criterion, `Ā† = A†`, the metric theory of closures listed in §2.2.
 * Uniform convergence on compacts of an equibounded strongly convergent sequence of operators.
-* `CFC.posPart_le_abs` (here `posPart_le_cfcAbs`); "finite rank implies compact"; `IsClosed {x | IsSelfAdjoint x}` and
-  completeness of `selfAdjoint` for a `NormedStarGroup`.
+* `CFC.posPart_le_abs` (here `posPart_le_cfcAbs`); "finite rank implies compact". (`IsClosed {x | IsSelfAdjoint x}`
+  and completeness of `selfAdjoint` for a `NormedStarGroup` were also proved here, and went with
+  the deleted self-adjoint layer — see §3.5; they are in git.)
 * The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` as a `LinearIsometryEquiv`, and the dual map with `‖Ψ‖ ≤ ‖Ψ⋆‖`.
 * A 2-positive map on `ℬ(ℋ)` attains its norm at `1` (Kadison–Schwarz), together with the
   unconditional criterion for maps of Kraus or integral-sandwich form. Mathlib has
