@@ -29,6 +29,7 @@ import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.QuantumSemigroup.Markov
 import MathematicalPhysics.QuantumSemigroup.GKSL
 import MathematicalPhysics.QuantumSemigroup.Contraction
+import MathematicalPhysics.QuantumSemigroup.PositiveNorm
 import MathematicalPhysics.QuantumSemigroup.Implemented
 import MathematicalPhysics.QuantumSemigroup.ImplementedCore
 import MathematicalPhysics.Weighted.Basic
