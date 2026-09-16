@@ -67,11 +67,13 @@ cannot be stated as `T = S`. This was confirmed in Lean: on `E = ℂ`, `fun t =>
 difference from Mathlib's usual junk-value conventions (`x / 0 = 0`): those are *canonical choices*
 that make lemmas statable; unconstrained junk is under-specification.
 
-*Cost, measured.* Exactly two primitive constructions of a `C0Semigroup` exist. One (`limSemigroup`,
-from Lumer–Phillips) already truncated and was free; the other (`ofBounded`) became
-`exp (max t 0 • B)`. Eight downstream sites needed a `0 ≤ t` they already had in scope. One genuine
-casualty: `tendsto_trotter_ofBounded` had been stated for all real `t` and is now stated for
-`t ≥ 0` (the `exp`-level Trotter formula keeps full generality).
+*Cost, measured.* At the time of the change exactly two primitive constructions of a
+`C0Semigroup` existed. One (`limSemigroup`, from Lumer–Phillips) already truncated and was free;
+the other (`ofBounded`) became `exp (max t 0 • B)`. Eight downstream sites needed a `0 ≤ t` they
+already had in scope. One genuine casualty: `tendsto_trotter_ofBounded` had been stated for all
+real `t` and is now stated for `t ≥ 0` (the `exp`-level Trotter formula keeps full generality).
+Constructions added afterwards (`C0Semigroup.implemented`, the conjugation semigroup on the trace
+class) supply the field without comment; the obligation has not recurred as a cost.
 
 *Payoff.* `C0Semigroup.ext`, `ext_of_generator_eq : T.generator = S.generator → T = S`, and
 `generator_injective`.
@@ -256,5 +258,5 @@ Each is proved here, general, and independent of the application:
 * The Trotter product formula for bounded generators, and Trotter–Kato.
 * `LinearPMap`: a core criterion, `Ā† = A†`, the metric theory of closures listed in §2.2.
 * Uniform convergence on compacts of an equibounded strongly convergent sequence of operators.
-* `CFC.posPart_le_abs`; "finite rank implies compact"; `IsClosed {x | IsSelfAdjoint x}` and
+* `CFC.posPart_le_abs` (here `posPart_le_cfcAbs`); "finite rank implies compact"; `IsClosed {x | IsSelfAdjoint x}` and
   completeness of `selfAdjoint` for a `NormedStarGroup`.
