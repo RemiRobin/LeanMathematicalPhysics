@@ -522,6 +522,52 @@ theorem mkRankOne_real_smul_right (r : ℝ) (y x : H) :
   ext z
   rw [rankOne_apply, smul_apply, rankOne_apply, smul_comm]
 
+/-- `|x⟩⟨y + y'| = |x⟩⟨y| + |x⟩⟨y'|`. -/
+theorem mkRankOne_add_left (y y' x : H) :
+    mkRankOne (y + y') x = mkRankOne y x + mkRankOne y' x := by
+  refine toCLM_injective ?_
+  rw [toCLM_add, toCLM_mkRankOne, toCLM_mkRankOne, toCLM_mkRankOne]
+  ext z
+  simp [rankOne_apply, inner_add_left, add_smul]
+
+/-- `|x + x'⟩⟨y| = |x⟩⟨y| + |x'⟩⟨y|`. -/
+theorem mkRankOne_add_right (y x x' : H) :
+    mkRankOne y (x + x') = mkRankOne y x + mkRankOne y x' := by
+  refine toCLM_injective ?_
+  rw [toCLM_add, toCLM_mkRankOne, toCLM_mkRankOne, toCLM_mkRankOne]
+  ext z
+  simp [rankOne_apply, smul_add]
+
+/-- `|x⟩⟨c y| = conj c • |x⟩⟨y|`: the bra slot is conjugate-linear. -/
+theorem mkRankOne_smul_left (c : ℂ) (y x : H) :
+    mkRankOne (c • y) x = (starRingEnd ℂ) c • mkRankOne y x := by
+  refine toCLM_injective ?_
+  rw [toCLM_smul, toCLM_mkRankOne, toCLM_mkRankOne]
+  ext z
+  simp [rankOne_apply, inner_smul_left, mul_smul]
+
+/-- `|c x⟩⟨y| = c • |x⟩⟨y|`. -/
+theorem mkRankOne_smul_right (c : ℂ) (y x : H) :
+    mkRankOne y (c • x) = c • mkRankOne y x := by
+  refine toCLM_injective ?_
+  rw [toCLM_smul, toCLM_mkRankOne, toCLM_mkRankOne]
+  ext z
+  rw [rankOne_apply, smul_apply, rankOne_apply, smul_comm]
+
+/-- `|0⟩⟨y| = 0`. -/
+theorem mkRankOne_zero_right (y : H) : mkRankOne y (0 : H) = 0 := by
+  refine toCLM_injective ?_
+  rw [toCLM_mkRankOne, toCLM_zero]
+  ext z
+  simp [rankOne_apply]
+
+/-- `|x⟩⟨0| = 0`. -/
+theorem mkRankOne_zero_left (x : H) : mkRankOne (0 : H) x = 0 := by
+  refine toCLM_injective ?_
+  rw [toCLM_mkRankOne, toCLM_zero]
+  ext z
+  simp
+
 /-- **Joint continuity of `(y, x) ↦ |x⟩⟨y|` for the trace norm.**  The difference splits as
 `|g⟩⟨f − y| + |g − x⟩⟨y|`, and `norm_mkRankOne_le` bounds each piece. -/
 theorem tendsto_mkRankOne {ι : Type*} {l : Filter ι} {f g : ι → H} {y x : H}
