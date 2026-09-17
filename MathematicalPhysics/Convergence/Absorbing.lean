@@ -1093,3 +1093,288 @@ theorem norm_sub_compress_le {P : H →L[ℂ] H} (hP : IsStarProjection P) {ρ :
     _ = 2 * Real.sqrt m := by ring
 
 end TraceClassOp
+
+namespace Absorbing
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- Two positive operators are ordered as soon as their quadratic forms are. -/
+theorem le_of_re_inner_le {A B : H →L[ℂ] H} (hA : 0 ≤ A) (hB : 0 ≤ B)
+    (h : ∀ x, RCLike.re (inner ℂ x (A x)) ≤ RCLike.re (inner ℂ x (B x))) : A ≤ B := by
+  rw [← sub_nonneg]
+  refine nonneg_of_forall_inner_nonneg fun v => ?_
+  have e1 : (inner ℂ v (A v) : ℂ) = ((RCLike.re (inner ℂ v (A v)) : ℝ) : ℂ) :=
+    inner_eq_re_of_nonneg hA v
+  have e2 : (inner ℂ v (B v) : ℂ) = ((RCLike.re (inner ℂ v (B v)) : ℝ) : ℂ) :=
+    inner_eq_re_of_nonneg hB v
+  have hrw : (inner ℂ v ((B - A) v) : ℂ)
+      = ((RCLike.re (inner ℂ v (B v)) - RCLike.re (inner ℂ v (A v)) : ℝ) : ℂ) := by
+    simp only [ContinuousLinearMap.sub_apply, inner_sub_right]
+    rw [e1, e2]
+    simp
+  rw [hrw]
+  refine Complex.le_def.mpr ⟨?_, ?_⟩
+  · simpa using sub_nonneg.mpr (h v)
+  · simp
+
+end Absorbing
+
+namespace QuantumMarkovSemigroup
+
+open TraceClassOp Absorbing
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
+
+/-! #### Consequences of `IsFixingProj` -/
+
+/-- A unit vector of `ran P` gives a star projection `|v⟩⟨v|` below `P`. -/
+theorem isStarProjection_rankOne {v : H} (hnv : ‖v‖ = 1) :
+    IsStarProjection (rankOne v v) where
+  isIdempotentElem := by
+    change rankOne v v * rankOne v v = rankOne v v
+    rw [rankOne_mul_rankOne]
+    rw [inner_self_eq_norm_sq_to_K, hnv]
+    simp
+  isSelfAdjoint := star_rankOne_self v
+
+/-- **[RRS] (26)**: `T_s (|v⟩⟨v|) ≥ |v⟩⟨v|` for a unit vector `v ∈ ran P`, when the states
+supported on `ran P` are stationary. -/
+theorem rankOne_le_dual_rankOne (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (hfix : IsFixingProj S P) {s : ℝ} (hs : 0 ≤ s) {v : H} (hv : P v = v) (hnv : ‖v‖ = 1) :
+    rankOne v v ≤ dualMap (S s) (rankOne v v) := by
+  have hR : IsStarProjection (rankOne v v) := isStarProjection_rankOne hnv
+  have hRP : rankOne v v * P = rankOne v v := by
+    ext z
+    change rankOne v v (P z) = rankOne v v z
+    rw [rankOne_apply, rankOne_apply]
+    congr 1
+    rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+      hP.isSelfAdjoint.star_eq, hv]
+  have hPR : P * rankOne v v = rankOne v v := by
+    ext z
+    change P (rankOne v v z) = rankOne v v z
+    rw [rankOne_apply, map_smul, hv]
+  refine le_of_compress_eq (dual_nonneg b S hs hR.nonneg) (dual_le_one b S hs hR.le_one)
+    hP hR hRP hPR (fun w hw => ?_)
+  have h1 : (inner ℂ w (dualMap (S s) (rankOne v v) w) : ℂ)
+      = trace ((S s (mkRankOne w w)).toCLM * rankOne v v) :=
+    inner_dualMap_eq_trace b (S s) (rankOne v v) w w
+  rw [h1, hfix s hs w hw, trace_mkRankOne_mul]
+
+/-- **[RRS] (24)–(27)**: `Re ⟪v, ρ v⟫` is nondecreasing along the flow for `v ∈ ran P`. -/
+theorem re_inner_apply_le (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (hfix : IsFixingProj S P) {s : ℝ} (hs : 0 ≤ s) {ν : TraceClassOp H} (hν : 0 ≤ ν.toCLM)
+    {v : H} (hv : P v = v) :
+    RCLike.re (inner ℂ v (ν.toCLM v)) ≤ RCLike.re (inner ℂ v ((S s ν).toCLM v)) := by
+  -- the unit case
+  have unit : ∀ u : H, P u = u → ‖u‖ = 1 →
+      RCLike.re (inner ℂ u (ν.toCLM u)) ≤ RCLike.re (inner ℂ u ((S s ν).toCLM u)) := by
+    intro u hu hnu
+    have e1 : (inner ℂ u (ν.toCLM u) : ℂ) = trace (ν.toCLM * rankOne u u) := by
+      rw [trace_mul_comm ν.isTraceClass]
+      exact (trace_mkRankOne_mul ν.toCLM u u).symm
+    have e2 : (inner ℂ u ((S s ν).toCLM u) : ℂ) = trace (ν.toCLM * dualMap (S s) (rankOne u u)) := by
+      rw [trace_dualMap b (S s) (rankOne u u) ν, trace_mul_comm (S s ν).isTraceClass]
+      exact (trace_mkRankOne_mul (S s ν).toCLM u u).symm
+    rw [e1, e2]
+    have := re_trace_mul_mono hν (rankOne_le_dual_rankOne b hP hfix hs hu hnu)
+    simpa using this
+  rcases eq_or_ne v 0 with rfl | hv0
+  · simp
+  · have hn0 : (0 : ℝ) < ‖v‖ := norm_pos_iff.mpr hv0
+    set u : H := (‖v‖⁻¹ : ℂ) • v with hudef
+    have hnu : ‖u‖ = 1 := by
+      rw [hudef, norm_smul]
+      simp [inv_mul_cancel₀ hn0.ne']
+    have hPu : P u = u := by rw [hudef, map_smul, hv]
+    have hvu : v = (‖v‖ : ℂ) • u := by
+      rw [hudef, smul_smul, ← Complex.ofReal_inv, ← Complex.ofReal_mul,
+        mul_inv_cancel₀ hn0.ne', Complex.ofReal_one, one_smul]
+    have hscale : ∀ T : H →L[ℂ] H,
+        RCLike.re (inner ℂ v (T v)) = ‖v‖ ^ 2 * RCLike.re (inner ℂ u (T u)) := by
+      intro T
+      conv_lhs => rw [hvu]
+      rw [map_smul, inner_smul_left, inner_smul_right]
+      simp [Complex.ext_iff, mul_comm, mul_assoc, mul_left_comm]
+      ring
+    rw [hscale ν.toCLM, hscale (S s ν).toCLM]
+    exact mul_le_mul_of_nonneg_left (unit u hPu hnu) (by positivity)
+
+end QuantumMarkovSemigroup
+
+namespace TraceClassOp
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- For ordered positive trace-class operators the trace norm is additive on the difference. -/
+theorem norm_sub_of_le {X Y : TraceClassOp H} (hX : 0 ≤ X.toCLM) (hY : 0 ≤ Y.toCLM)
+    (h : X.toCLM ≤ Y.toCLM) : ‖Y - X‖ = ‖Y‖ - ‖X‖ := by
+  have hd : 0 ≤ (Y - X).toCLM := by rw [toCLM_sub]; exact sub_nonneg.mpr h
+  have h1 : ((‖Y - X‖ : ℝ) : ℂ) = ((‖Y‖ : ℝ) : ℂ) - ((‖X‖ : ℝ) : ℂ) := by
+    rw [← trace_eq_norm_of_nonneg hd, ← trace_eq_norm_of_nonneg hX,
+      ← trace_eq_norm_of_nonneg hY, toCLM_sub,
+      trace_sub' Y.isTraceClass X.isTraceClass]
+  exact_mod_cast h1
+
+end TraceClassOp
+
+namespace QuantumMarkovSemigroup
+
+open TraceClassOp Absorbing
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
+
+/-- **`IsFixingProj` implies `IsAbsorbing`.**  The converse fails: for `P = 1` the absorbing
+property is vacuous, while `IsFixingProj` says that every pure state is stationary. -/
+theorem IsFixingProj.isAbsorbing (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (hfix : IsFixingProj S P) : IsAbsorbing S P := by
+  have hdual : ∀ t : ℝ, 0 ≤ t → P ≤ dualMap (S t) P := by
+    intro t ht
+    refine le_of_compress_eq (dual_nonneg b S ht hP.nonneg) (dual_le_one b S ht hP.le_one)
+      hP hP hP.isIdempotentElem hP.isIdempotentElem (fun v hv => ?_)
+    have h1 : (inner ℂ v (dualMap (S t) P v) : ℂ) = trace ((S t (mkRankOne v v)).toCLM * P) :=
+      inner_dualMap_eq_trace b (S t) P v v
+    rw [h1, hfix t ht v hv, trace_mkRankOne_mul]
+  intro t ht ρ hρ
+  have h := re_trace_mul_mono hρ (hdual t ht)
+  rwa [trace_dualMap b (S t) P ρ] at h
+
+end QuantumMarkovSemigroup
+
+namespace QuantumMarkovSemigroup
+
+open TraceClassOp Absorbing
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
+
+/-- **The quantitative form of [RRS] Lemma 5.**
+
+If the states supported on `ran P` are stationary and the mass of `ρ_t = S t ρ₀` outside
+`ran P` tends to `0`, then `ρ_t` converges in trace norm to a density operator `ρ_∞`
+supported on `ran P`, with the explicit rate `‖ρ_t - ρ_∞‖₁ ≤ 3 √(m(ρ_t))`.
+
+The square root is unavoidable: [RRS] (32) claims `‖Π ρ (1-Π)‖₁ ≤ m(ρ)`, but Cauchy–Schwarz
+only gives `√(‖Π ρ Π‖₁ · m(ρ))`. -/
+theorem exists_limit_of_tendsto_mass (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (hfix : IsFixingProj S P) {ρ₀ : TraceClassOp H} (hρ₀ : IsDensityOperator ρ₀.toCLM)
+    (hlim : Tendsto (fun t : ℝ => mass P (S t ρ₀)) atTop (𝓝 0)) :
+    ∃ rinf : TraceClassOp H, IsDensityOperator rinf.toCLM ∧ sandwich P P rinf = rinf ∧
+      ∀ t : ℝ, 0 ≤ t → ‖S t ρ₀ - rinf‖ ≤ 3 * Real.sqrt (mass P (S t ρ₀)) := by
+  have hPsa : ∀ y z : H, (inner ℂ (P y) z : ℂ) = inner ℂ y (P z) := by
+    intro y z
+    rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+      hP.isSelfAdjoint.star_eq]
+  have hPP : ∀ x : H, P (P x) = P x := by
+    intro x
+    have h := hP.isIdempotentElem
+    change (P * P) x = P x
+    rw [h]
+  have hdens : ∀ t : ℝ, 0 ≤ t → IsDensityOperator (S t ρ₀).toCLM := fun t ht =>
+    S.isDensityOperator_apply ht hρ₀
+  have hposρ : ∀ t : ℝ, 0 ≤ t → 0 ≤ (S t ρ₀).toCLM := fun t ht =>
+    (isDensityOperator_iff.mp (hdens t ht)).1
+  have hnatpos : ∀ n : ℕ, (0 : ℝ) ≤ (n : ℝ) := fun n => Nat.cast_nonneg n
+  set r : ℝ → TraceClassOp H := fun t => sandwich P P (S t ρ₀) with hrdef
+  have hrpos : ∀ t : ℝ, 0 ≤ t → 0 ≤ (r t).toCLM := by
+    intro t ht
+    have h := star_left_conjugate_nonneg (hposρ t ht) P
+    rwa [hP.isSelfAdjoint.star_eq] at h
+  have hmass0 : ∀ t : ℝ, 0 ≤ t → 0 ≤ mass P (S t ρ₀) := fun t ht => mass_nonneg hP (hposρ t ht)
+  have hmass1 : ∀ t : ℝ, 0 ≤ t → mass P (S t ρ₀) ≤ 1 := by
+    intro t ht
+    rw [mass_of_isDensityOperator (hdens t ht)]
+    have := re_trace_mul_nonneg (hposρ t ht) hP.nonneg
+    linarith
+  have hrnorm : ∀ t : ℝ, 0 ≤ t → ‖r t‖ = 1 - mass P (S t ρ₀) := by
+    intro t ht
+    simp only [hrdef]
+    rw [norm_sandwich_self hP (hposρ t ht), mass_of_isDensityOperator (hdens t ht)]
+    ring
+  -- (1) monotonicity of `r`, [RRS] (23)
+  have hmono : ∀ t s : ℝ, 0 ≤ t → 0 ≤ s → (r t).toCLM ≤ (r (t + s)).toCLM := by
+    intro t s ht hs
+    have hstep : S (t + s) ρ₀ = S s (S t ρ₀) := by
+      rw [add_comm]
+      exact S.apply_add hs ht ρ₀
+    refine le_of_re_inner_le (hrpos t ht) (hrpos (t + s) (by linarith)) fun x => ?_
+    have e : ∀ ν : TraceClassOp H, (inner ℂ x ((sandwich P P ν).toCLM x) : ℂ)
+        = inner ℂ (P x) (ν.toCLM (P x)) := fun ν => (hPsa x (ν.toCLM (P x))).symm
+    simp only [hrdef, e, hstep]
+    exact re_inner_apply_le b hP hfix hs (hposρ t ht) (hPP x)
+  have hmonoNat : ∀ m n : ℕ, m ≤ n → (r m).toCLM ≤ (r n).toCLM := by
+    intro m n hmn
+    have hd : (0 : ℝ) ≤ (n : ℝ) - (m : ℝ) := by
+      have : ((m : ℝ)) ≤ (n : ℝ) := by exact_mod_cast hmn
+      linarith
+    have h := hmono (m : ℝ) ((n : ℝ) - (m : ℝ)) (hnatpos m) hd
+    simpa using h
+  have hnormmono : ∀ m n : ℕ, m ≤ n → ‖r n - r m‖ = ‖r n‖ - ‖r m‖ := fun m n hmn =>
+    norm_sub_of_le (hrpos m (hnatpos m)) (hrpos n (hnatpos n)) (hmonoNat m n hmn)
+  have hmassNat : Tendsto (fun n : ℕ => mass P (S (n : ℝ) ρ₀)) atTop (𝓝 0) :=
+    hlim.comp tendsto_natCast_atTop_atTop
+  -- (2) `r` is Cauchy along the integers
+  have hcauchy : CauchySeq (fun n : ℕ => r n) := by
+    rw [Metric.cauchySeq_iff']
+    intro ε hε
+    obtain ⟨N, hN⟩ := (Metric.tendsto_atTop.mp hmassNat) ε hε
+    refine ⟨N, fun n hn => ?_⟩
+    rw [dist_eq_norm, hnormmono N n hn, hrnorm _ (hnatpos n), hrnorm _ (hnatpos N)]
+    have h1 := hN N le_rfl
+    rw [Real.dist_eq, sub_zero, abs_of_nonneg (hmass0 _ (hnatpos N))] at h1
+    have h2 := hmass0 n (hnatpos n)
+    linarith
+  obtain ⟨rinf, hconv⟩ := cauchySeq_tendsto_of_complete hcauchy
+  -- (3) the limit at real times
+  have hrlim : ∀ t : ℝ, 0 ≤ t → ‖r t - rinf‖ ≤ mass P (S t ρ₀) := by
+    intro t ht
+    have hT : Tendsto (fun n : ℕ => ‖r t - r n‖) atTop (𝓝 ‖r t - rinf‖) :=
+      (tendsto_const_nhds.sub hconv).norm
+    refine le_of_tendsto hT ?_
+    filter_upwards [eventually_ge_atTop ⌈t⌉₊] with n hn
+    have htn : t ≤ (n : ℝ) := le_trans (Nat.le_ceil t) (by exact_mod_cast hn)
+    have hmt : (r t).toCLM ≤ (r (n : ℝ)).toCLM := by
+      have h := hmono t ((n : ℝ) - t) ht (by linarith)
+      simpa using h
+    have hflip : r t - r (n : ℕ) = -(r (n : ℕ) - r t) := by abel
+    rw [hflip, norm_neg, norm_sub_of_le (hrpos t ht) (hrpos (n : ℝ) (hnatpos n)) hmt,
+      hrnorm _ (hnatpos n), hrnorm t ht]
+    have := hmass0 (n : ℝ) (hnatpos n)
+    linarith
+  refine ⟨rinf, ?_, ?_, ?_⟩
+  · rw [isDensityOperator_iff]
+    refine ⟨?_, ?_⟩
+    · refine ContinuousLinearMap.nonneg_of_tendsto (tendsto_toCLM hconv) ?_
+      exact Filter.Eventually.of_forall fun n => hrpos n (hnatpos n)
+    · have h1 : Tendsto (fun n : ℕ => ‖r n‖) atTop (𝓝 ‖rinf‖) := hconv.norm
+      have hEq : (fun n : ℕ => ‖r n‖) = fun n : ℕ => 1 - mass P (S (n : ℝ) ρ₀) :=
+        funext fun n => hrnorm _ (hnatpos n)
+      rw [hEq] at h1
+      have h2 : Tendsto (fun n : ℕ => 1 - mass P (S (n : ℝ) ρ₀)) atTop (𝓝 1) := by
+        simpa using tendsto_const_nhds.sub hmassNat
+      exact tendsto_nhds_unique h1 h2
+  · have hfixr : ∀ n : ℕ, sandwich P P (r n) = r n := by
+      intro n
+      simp only [hrdef]
+      rw [← ContinuousLinearMap.comp_apply, sandwich_comp, hP.isIdempotentElem]
+    have hc : Tendsto (fun n : ℕ => sandwich P P (r n)) atTop (𝓝 (sandwich P P rinf)) :=
+      ((sandwich P P).continuous.tendsto rinf).comp hconv
+    simp only [hfixr] at hc
+    exact tendsto_nhds_unique hc hconv
+  · intro t ht
+    have h1 : ‖S t ρ₀ - r t‖ ≤ 2 * Real.sqrt (mass P (S t ρ₀)) :=
+      norm_sub_compress_le hP (hdens t ht)
+    have h2 := hrlim t ht
+    have hm0 := hmass0 t ht
+    have hm1 := hmass1 t ht
+    have h3 : mass P (S t ρ₀) ≤ Real.sqrt (mass P (S t ρ₀)) := by
+      nlinarith [Real.sq_sqrt hm0, Real.sqrt_nonneg (mass P (S t ρ₀)),
+        Real.sqrt_le_one.mpr hm1]
+    have hsplit : S t ρ₀ - rinf = (S t ρ₀ - r t) + (r t - rinf) := by abel
+    calc ‖S t ρ₀ - rinf‖ ≤ ‖S t ρ₀ - r t‖ + ‖r t - rinf‖ := by rw [hsplit]; exact norm_add_le _ _
+      _ ≤ 2 * Real.sqrt (mass P (S t ρ₀)) + mass P (S t ρ₀) := add_le_add h1 h2
+      _ ≤ 3 * Real.sqrt (mass P (S t ρ₀)) := by linarith
+
+end QuantumMarkovSemigroup
