@@ -63,4 +63,5 @@ import MathematicalPhysics.Bosonic.Unbounded.Number
 import MathematicalPhysics.Bosonic.Unbounded.Ladder
 import MathematicalPhysics.Bosonic.Unbounded.Polynomial
 import MathematicalPhysics.Bosonic.Unbounded.WeightedBound
+import MathematicalPhysics.Convergence.Absorbing
 import MathematicalPhysics.Tutorial
