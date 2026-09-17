@@ -73,6 +73,7 @@ hypothesis on the dual is exactly the Russo–Dye corollary, which Mathlib does 
 open scoped InnerProductSpace NNReal ENNReal
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {ι : Type*}
 
 namespace IsPositivityPreserving
 
@@ -149,7 +150,7 @@ variable {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
 `TraceClassOp.dualMap_nonneg`, and the reason the sharp bound below needs no positivity
 hypothesis on `Ψ`: test on the matrix unit, `⟪u, (Ψ T) u⟫ = tr (T (Ψ⋆ |u⟩⟨u|)) ≥ 0`
 because both factors are positive. -/
-theorem nonneg_apply_of_dualMap_nonneg (b : HilbertBasis ℕ ℂ H)
+theorem nonneg_apply_of_dualMap_nonneg (b : HilbertBasis ι ℂ H)
     (hdual : ∀ V : H →L[ℂ] H, 0 ≤ V → 0 ≤ dualMap Ψ V)
     {T : TraceClassOp H} (hT : 0 ≤ T.toCLM) : 0 ≤ (Ψ T).toCLM := by
   refine nonneg_of_forall_inner_nonneg fun u => ?_
@@ -166,7 +167,7 @@ theorem nonneg_apply_of_dualMap_nonneg (b : HilbertBasis ℕ ℂ H)
 /-- **The cone bound bounds `‖Ψ⋆ 1‖`.**  `TraceClassOp.dualMap_one_le` gives
 `0 ≤ Ψ⋆ 1 ≤ c`, and a two-sided order bound in a C⋆-algebra bounds the norm
 (`OperatorPositiveMap.norm_le_of_neg_algebraMap_le`). -/
-theorem norm_dualMap_one_le (b : HilbertBasis ℕ ℂ H)
+theorem norm_dualMap_one_le (b : HilbertBasis ι ℂ H)
     (hpos : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → 0 ≤ (Ψ T).toCLM) {c : ℝ} (hc0 : 0 ≤ c)
     (hcone : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → ‖Ψ T‖ ≤ c * ‖T‖) :
     ‖dualMap Ψ 1‖ ≤ c := by
@@ -190,7 +191,7 @@ It removes the factor `2` of `IsPositivityPreserving.norm_apply_le_two_mul` unde
 (correct, and for quantum channels automatic) hypothesis of 2-positivity of the
 Heisenberg-picture map, and it is the statement of record for a trace-norm bound with the
 sharp constant; see the module docstring. -/
-theorem opNorm_le_of_isTwoPositive_dualMapL (b : HilbertBasis ℕ ℂ H)
+theorem opNorm_le_of_isTwoPositive_dualMapL (b : HilbertBasis ι ℂ H)
     (hTwo : OperatorPositiveMap.IsTwoPositive (dualMapL b Ψ)) {c : ℝ} (hc0 : 0 ≤ c)
     (hcone : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → ‖Ψ T‖ ≤ c * ‖T‖) :
     ‖Ψ‖ ≤ c := by
