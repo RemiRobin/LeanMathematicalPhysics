@@ -34,7 +34,7 @@ so `dualEquiv` really is a `≃ₗᵢ[ℂ]`.
 
 Surjectivity is proved by density of the span of the matrix units `|eₘ⟩⟨eₙ|`
 (`dense_span_rankOneTC`), which the repository has only for a Hilbert basis indexed by `ℕ`.
-Every statement that uses surjectivity therefore takes such a basis `b : HilbertBasis ℕ ℂ H`
+Every statement that uses surjectivity therefore takes such a basis `b : HilbertBasis ι ℂ H`
 as an explicit argument, exactly as `QuantumSemigroup/ImplementedCore.lean` does.  The
 *definitions* `ofDual` and `dualMap` do not mention `b`; only the proofs that they do what
 they should.  (Mathematically `(𝓢¹(H))⋆ = ℬ(H)` needs no separability; what is missing is a
@@ -86,6 +86,7 @@ hypothesis by hand rather than as `IsPositivityPreserving`.
 open scoped InnerProductSpace NNReal ENNReal ComplexOrder
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {ι : Type*}
 
 namespace TraceClassOp
 
@@ -274,8 +275,8 @@ theorem pairing_ofDual_mkRankOne (y x : H) :
 /-- **Surjectivity of the pairing.**  Both `pairing (ofDual φ)` and `φ` are continuous linear
 functionals agreeing on the matrix units of `b`, hence on their span, which is dense
 (`dense_span_rankOneTC`). -/
-theorem pairing_ofDual (b : HilbertBasis ℕ ℂ H) : pairing (ofDual φ) = φ := by
-  set S : Set (TraceClassOp H) := Set.range fun p : ℕ × ℕ => rankOneTC b p.1 p.2 with hS
+theorem pairing_ofDual (b : HilbertBasis ι ℂ H) : pairing (ofDual φ) = φ := by
+  set S : Set (TraceClassOp H) := Set.range fun p : ι × ι => rankOneTC b p.1 p.2 with hS
   have hEq : Set.EqOn (pairing (ofDual φ)) φ S := by
     rintro T ⟨p, rfl⟩
     change pairing (ofDual φ) (rankOneTC b p.1 p.2) = φ (rankOneTC b p.1 p.2)
@@ -293,23 +294,23 @@ theorem pairing_ofDual (b : HilbertBasis ℕ ℂ H) : pairing (ofDual φ) = φ :
 
 end OfDual
 
-theorem pairing_surjective (b : HilbertBasis ℕ ℂ H) :
+theorem pairing_surjective (b : HilbertBasis ι ℂ H) :
     Function.Surjective (pairing : (H →L[ℂ] H) → TraceClassOp H →L[ℂ] ℂ) :=
   fun φ => ⟨ofDual φ, pairing_ofDual φ b⟩
 
-theorem norm_ofDual (b : HilbertBasis ℕ ℂ H) (φ : TraceClassOp H →L[ℂ] ℂ) :
+theorem norm_ofDual (b : HilbertBasis ι ℂ H) (φ : TraceClassOp H →L[ℂ] ℂ) :
     ‖ofDual φ‖ = ‖φ‖ := by
   rw [← norm_pairing (ofDual φ), pairing_ofDual φ b]
 
 /-- **`ℬ(H) ≅ (𝓢¹(H))⋆` isometrically and `ℂ`-linearly**, via `V ↦ (T ↦ tr (T V))`. -/
-noncomputable def dualEquiv (b : HilbertBasis ℕ ℂ H) :
+noncomputable def dualEquiv (b : HilbertBasis ι ℂ H) :
     (H →L[ℂ] H) ≃ₗᵢ[ℂ] (TraceClassOp H →L[ℂ] ℂ) :=
   LinearIsometryEquiv.ofSurjective pairingLI (pairing_surjective b)
 
-@[simp] theorem dualEquiv_apply (b : HilbertBasis ℕ ℂ H) (V : H →L[ℂ] H) :
+@[simp] theorem dualEquiv_apply (b : HilbertBasis ι ℂ H) (V : H →L[ℂ] H) :
     dualEquiv b V = pairing V := rfl
 
-@[simp] theorem dualEquiv_symm_apply (b : HilbertBasis ℕ ℂ H) (φ : TraceClassOp H →L[ℂ] ℂ) :
+@[simp] theorem dualEquiv_symm_apply (b : HilbertBasis ι ℂ H) (φ : TraceClassOp H →L[ℂ] ℂ) :
     (dualEquiv b).symm φ = ofDual φ :=
   (dualEquiv b).injective (by rw [LinearIsometryEquiv.apply_symm_apply, dualEquiv_apply,
     pairing_ofDual φ b])
@@ -339,37 +340,37 @@ basis; only its defining property does. -/
 noncomputable def dualMap (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) (V : H →L[ℂ] H) :
     H →L[ℂ] H := ofDual ((pairing V).comp Ψ)
 
-theorem pairing_dualMap (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem pairing_dualMap (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (V : H →L[ℂ] H) : pairing (dualMap Ψ V) = (pairing V).comp Ψ :=
   pairing_ofDual _ b
 
 /-- **The defining identity of the dual map**: `tr ((Ψ T) V) = tr (T (Ψ⋆ V))`. -/
-theorem trace_dualMap (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem trace_dualMap (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (V : H →L[ℂ] H) (T : TraceClassOp H) :
     trace (T.toCLM * dualMap Ψ V) = trace ((Ψ T).toCLM * V) := by
   have h := congrArg (fun ψ => ψ T) (pairing_dualMap b Ψ V)
   simpa using h
 
-theorem norm_dualMap_le (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem norm_dualMap_le (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (V : H →L[ℂ] H) : ‖dualMap Ψ V‖ ≤ ‖Ψ‖ * ‖V‖ := by
   rw [← norm_pairing (dualMap Ψ V), pairing_dualMap b]
   calc ‖(pairing V).comp Ψ‖ ≤ ‖pairing V‖ * ‖Ψ‖ := ContinuousLinearMap.opNorm_comp_le _ _
     _ = ‖Ψ‖ * ‖V‖ := by rw [norm_pairing]; ring
 
-theorem dualMap_add (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem dualMap_add (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (V W : H →L[ℂ] H) : dualMap Ψ (V + W) = dualMap Ψ V + dualMap Ψ W := by
   refine pairing_injective ?_
   rw [pairing_dualMap b, pairing_add, pairing_add, pairing_dualMap b, pairing_dualMap b,
     ContinuousLinearMap.add_comp]
 
-theorem dualMap_smul (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem dualMap_smul (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (c : ℂ) (V : H →L[ℂ] H) : dualMap Ψ (c • V) = c • dualMap Ψ V := by
   refine pairing_injective ?_
   rw [pairing_dualMap b, pairing_smul, pairing_smul, pairing_dualMap b,
     ContinuousLinearMap.smul_comp]
 
 /-- The dual map as a **bounded linear map** `ℬ(H) →L[ℂ] ℬ(H)`. -/
-noncomputable def dualMapL (b : HilbertBasis ℕ ℂ H)
+noncomputable def dualMapL (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : (H →L[ℂ] H) →L[ℂ] (H →L[ℂ] H) :=
   LinearMap.mkContinuous
     { toFun := dualMap Ψ
@@ -377,18 +378,18 @@ noncomputable def dualMapL (b : HilbertBasis ℕ ℂ H)
       map_smul' := dualMap_smul b Ψ }
     ‖Ψ‖ (norm_dualMap_le b Ψ)
 
-@[simp] theorem dualMapL_apply (b : HilbertBasis ℕ ℂ H)
+@[simp] theorem dualMapL_apply (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) (V : H →L[ℂ] H) :
     dualMapL b Ψ V = dualMap Ψ V := rfl
 
-theorem norm_dualMapL_le (b : HilbertBasis ℕ ℂ H)
+theorem norm_dualMapL_le (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : ‖dualMapL b Ψ‖ ≤ ‖Ψ‖ :=
   LinearMap.mkContinuous_norm_le _ (norm_nonneg Ψ) _
 
 /-- **`‖Ψ‖ ≤ ‖Ψ⋆‖`** — the direction the contraction argument needs.  By the variational
 formula, `‖Ψ T‖₁` is a supremum of `‖tr (V (Ψ T))‖ = ‖tr (T (Ψ⋆ V))‖` over contractions `V`,
 and each of those is at most `‖T‖₁ ‖Ψ⋆ V‖ ≤ ‖T‖₁ ‖Ψ⋆‖`. -/
-theorem norm_le_norm_dualMapL (b : HilbertBasis ℕ ℂ H)
+theorem norm_le_norm_dualMapL (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : ‖Ψ‖ ≤ ‖dualMapL b Ψ‖ := by
   refine ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg _) fun T => ?_
   refine norm_le_of_forall_norm_trace_mul_le (by positivity) fun V hV => ?_
@@ -403,14 +404,14 @@ theorem norm_le_norm_dualMapL (b : HilbertBasis ℕ ℂ H)
     _ = ‖dualMapL b Ψ‖ * ‖T‖ := by ring
 
 /-- **`‖Ψ‖ = ‖Ψ⋆‖`.** -/
-theorem norm_dualMapL (b : HilbertBasis ℕ ℂ H)
+theorem norm_dualMapL (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : ‖dualMapL b Ψ‖ = ‖Ψ‖ :=
   le_antisymm (norm_dualMapL_le b Ψ) (norm_le_norm_dualMapL b Ψ)
 
 /-! ### The matrix elements of the dual map -/
 
 /-- **The matrix element of the dual map, as a trace pairing.** -/
-theorem inner_dualMap_eq_trace (b : HilbertBasis ℕ ℂ H)
+theorem inner_dualMap_eq_trace (b : HilbertBasis ι ℂ H)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) (V : H →L[ℂ] H) (x y : H) :
     inner ℂ x (dualMap Ψ V y) = trace ((Ψ (mkRankOne x y)).toCLM * V) := by
   rw [← pairing_mkRankOne (dualMap Ψ V) x y, pairing_apply]
@@ -424,31 +425,31 @@ characterisation `pairing (Ψ⋆ V) = (pairing V) ∘ Ψ` and injectivity of the
 = tr (T (Ψ⋆ (Φ⋆ V)))`. -/
 
 /-- **The dual of a composite, with the order reversed**: `(Φ ∘ Ψ)⋆ = Ψ⋆ ∘ Φ⋆`. -/
-theorem dualMap_comp (b : HilbertBasis ℕ ℂ H) (Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
+theorem dualMap_comp (b : HilbertBasis ι ℂ H) (Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H)
     (V : H →L[ℂ] H) : dualMap (Φ ∘L Ψ) V = dualMap Ψ (dualMap Φ V) := by
   refine pairing_injective ?_
   rw [pairing_dualMap b, pairing_dualMap b, pairing_dualMap b]
   rfl
 
 /-- **`(Φ ∘ Ψ)⋆ = Ψ⋆ ∘ Φ⋆`**, bundled. -/
-theorem dualMapL_comp (b : HilbertBasis ℕ ℂ H) (Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) :
+theorem dualMapL_comp (b : HilbertBasis ι ℂ H) (Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) :
     dualMapL b (Φ ∘L Ψ) = dualMapL b Ψ ∘L dualMapL b Φ :=
   ContinuousLinearMap.ext fun V => dualMap_comp b Φ Ψ V
 
 /-- **The dual of the identity is the identity.** -/
-theorem dualMap_one (b : HilbertBasis ℕ ℂ H) (V : H →L[ℂ] H) :
+theorem dualMap_one (b : HilbertBasis ι ℂ H) (V : H →L[ℂ] H) :
     dualMap (1 : TraceClassOp H →L[ℂ] TraceClassOp H) V = V := by
   refine pairing_injective ?_
   rw [pairing_dualMap b]
   rfl
 
 /-- **`1⋆ = 1`**, bundled. -/
-theorem dualMapL_one (b : HilbertBasis ℕ ℂ H) :
+theorem dualMapL_one (b : HilbertBasis ι ℂ H) :
     dualMapL b (1 : TraceClassOp H →L[ℂ] TraceClassOp H) = 1 :=
   ContinuousLinearMap.ext fun V => dualMap_one b V
 
 /-- **`Ψ ↦ Ψ⋆` kills zero.** -/
-theorem dualMapL_zero (b : HilbertBasis ℕ ℂ H) :
+theorem dualMapL_zero (b : HilbertBasis ι ℂ H) :
     dualMapL b (0 : TraceClassOp H →L[ℂ] TraceClassOp H) = 0 := by
   refine ContinuousLinearMap.ext fun V => pairing_injective ?_
   rw [dualMapL_apply, pairing_dualMap b]
@@ -456,7 +457,7 @@ theorem dualMapL_zero (b : HilbertBasis ℕ ℂ H) :
   simp
 
 /-- **`Ψ ↦ Ψ⋆` is additive.**  (Contrast `dualMap_add`, which is additivity in `V`.) -/
-theorem dualMapL_add (b : HilbertBasis ℕ ℂ H) (Ψ₁ Ψ₂ : TraceClassOp H →L[ℂ] TraceClassOp H) :
+theorem dualMapL_add (b : HilbertBasis ι ℂ H) (Ψ₁ Ψ₂ : TraceClassOp H →L[ℂ] TraceClassOp H) :
     dualMapL b (Ψ₁ + Ψ₂) = dualMapL b Ψ₁ + dualMapL b Ψ₂ := by
   refine ContinuousLinearMap.ext fun V => pairing_injective ?_
   have e : (dualMapL b Ψ₁ + dualMapL b Ψ₂) V = dualMap Ψ₁ V + dualMap Ψ₂ V := rfl
@@ -464,7 +465,7 @@ theorem dualMapL_add (b : HilbertBasis ℕ ℂ H) (Ψ₁ Ψ₂ : TraceClassOp H 
     ContinuousLinearMap.comp_add]
 
 /-- **`Ψ ↦ Ψ⋆` is `ℂ`-homogeneous.**  (Contrast `dualMap_smul`, which is homogeneity in `V`.) -/
-theorem dualMapL_smul (b : HilbertBasis ℕ ℂ H) (c : ℂ)
+theorem dualMapL_smul (b : HilbertBasis ι ℂ H) (c : ℂ)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : dualMapL b (c • Ψ) = c • dualMapL b Ψ := by
   refine ContinuousLinearMap.ext fun V => pairing_injective ?_
   have e : (c • dualMapL b Ψ) V = c • dualMap Ψ V := rfl
@@ -473,13 +474,13 @@ theorem dualMapL_smul (b : HilbertBasis ℕ ℂ H) (c : ℂ)
   simp
 
 /-- **`Ψ ↦ Ψ⋆` is `ℝ`-homogeneous**, the form the 2-positivity of `r • Ψ` needs. -/
-theorem dualMapL_real_smul (b : HilbertBasis ℕ ℂ H) (r : ℝ)
+theorem dualMapL_real_smul (b : HilbertBasis ι ℂ H) (r : ℝ)
     (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) : dualMapL b (r • Ψ) = r • dualMapL b Ψ := by
   rw [RCLike.real_smul_eq_coe_smul (K := ℂ) r Ψ, dualMapL_smul,
     RCLike.real_smul_eq_coe_smul (K := ℂ) r (dualMapL b Ψ)]
 
 /-- **`Ψ ↦ Ψ⋆` commutes with finite sums.** -/
-theorem dualMapL_sum (b : HilbertBasis ℕ ℂ H) {κ : Type*} (s : Finset κ)
+theorem dualMapL_sum (b : HilbertBasis ι ℂ H) {κ : Type*} (s : Finset κ)
     (Ψ : κ → TraceClassOp H →L[ℂ] TraceClassOp H) :
     dualMapL b (∑ i ∈ s, Ψ i) = ∑ i ∈ s, dualMapL b (Ψ i) := by
   classical
@@ -489,7 +490,7 @@ theorem dualMapL_sum (b : HilbertBasis ℕ ℂ H) {κ : Type*} (s : Finset κ)
 
 /-- **The dual of an iterate is the iterate of the dual.**  The order reversal of
 `dualMapL_comp` is invisible for powers of a single map. -/
-theorem dualMapL_pow (b : HilbertBasis ℕ ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) :
+theorem dualMapL_pow (b : HilbertBasis ι ℂ H) (Ψ : TraceClassOp H →L[ℂ] TraceClassOp H) :
     ∀ n : ℕ, dualMapL b (Ψ ^ n) = dualMapL b Ψ ^ n
   | 0 => by rw [pow_zero, pow_zero]; exact dualMapL_one b
   | n + 1 => by
@@ -526,7 +527,7 @@ theorem trace_mul_nonneg {T : TraceClassOp H} (hT : 0 ≤ T.toCLM) {V : H →L[�
 /-- **The dual of a positivity-preserving map is a positive map on `ℬ(H)`.**  The hypothesis
 is literally `IsPositivityPreserving Ψ` of `QuantumSemigroup/Basic.lean`, spelled out so that
 this file stays inside the `TraceClass` layer. -/
-theorem dualMap_nonneg (b : HilbertBasis ℕ ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+theorem dualMap_nonneg (b : HilbertBasis ι ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
     (hΨ : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → 0 ≤ (Ψ T).toCLM) {V : H →L[ℂ] H} (hV : 0 ≤ V) :
     0 ≤ dualMap Ψ V := by
   refine nonneg_of_forall_inner_nonneg fun u => ?_
@@ -552,7 +553,7 @@ theorem norm_mkRankOne_self (u : H) : ‖mkRankOne u u‖ = ‖u‖ ^ 2 := by
 /-- **The cone bound transfers to the unit.**  If `Ψ` is positivity preserving and
 `‖Ψ T‖₁ ≤ c ‖T‖₁` on the positive cone, then `Ψ⋆ 1 ≤ c • 1` in `ℬ(H)`.  Test on
 `T = |u⟩⟨u|`: `⟪u, (Ψ⋆ 1) u⟫ = tr (Ψ |u⟩⟨u|) = ‖Ψ |u⟩⟨u|‖₁ ≤ c ‖u‖²`. -/
-theorem dualMap_one_le (b : HilbertBasis ℕ ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+theorem dualMap_one_le (b : HilbertBasis ι ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
     (hΨ : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → 0 ≤ (Ψ T).toCLM) {c : ℝ}
     (hc : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → ‖Ψ T‖ ≤ c * ‖T‖) :
     dualMap Ψ 1 ≤ (c : ℂ) • (1 : H →L[ℂ] H) := by
@@ -596,9 +597,9 @@ open OperatorPositiveMap in
 non-strict inequality between matrix elements, and the matrix elements of `Ψ⋆` are continuous
 functions of the values of `Ψ` on the matrix units.  Note that only convergence of `Ψn n T` for
 each fixed `T` is required — not convergence of `Ψn` in the operator norm. -/
-theorem isTwoPositive_dualMapL_of_tendsto (b : HilbertBasis ℕ ℂ H) {ι : Type*}
-    {l : Filter ι} [l.NeBot] {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
-    {Ψn : ι → TraceClassOp H →L[ℂ] TraceClassOp H}
+theorem isTwoPositive_dualMapL_of_tendsto (b : HilbertBasis ι ℂ H) {α : Type*}
+    {l : Filter α} [l.NeBot] {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+    {Ψn : α → TraceClassOp H →L[ℂ] TraceClassOp H}
     (hTwo : ∀ n, IsTwoPositive (dualMapL b (Ψn n)))
     (hconv : ∀ T : TraceClassOp H, Filter.Tendsto (fun n => Ψn n T) l (nhds (Ψ T))) :
     IsTwoPositive (dualMapL b Ψ) := by
@@ -637,7 +638,7 @@ theorem isTwoPositive_dualMapL_of_tendsto (b : HilbertBasis ℕ ℂ H) {ι : Typ
 open OperatorPositiveMap in
 /-- **Composition.**  `(Φ ∘ Ψ)⋆ = Ψ⋆ ∘ Φ⋆` (`dualMapL_comp`), and 2-positivity is stable under
 composition. -/
-theorem isTwoPositive_dualMapL_comp (b : HilbertBasis ℕ ℂ H)
+theorem isTwoPositive_dualMapL_comp (b : HilbertBasis ι ℂ H)
     {Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} (hΦ : IsTwoPositive (dualMapL b Φ))
     (hΨ : IsTwoPositive (dualMapL b Ψ)) : IsTwoPositive (dualMapL b (Φ ∘L Ψ)) := by
   rw [dualMapL_comp]
@@ -645,14 +646,14 @@ theorem isTwoPositive_dualMapL_comp (b : HilbertBasis ℕ ℂ H)
 
 open OperatorPositiveMap in
 /-- **The identity.** -/
-theorem isTwoPositive_dualMapL_one (b : HilbertBasis ℕ ℂ H) :
+theorem isTwoPositive_dualMapL_one (b : HilbertBasis ι ℂ H) :
     IsTwoPositive (dualMapL b (1 : TraceClassOp H →L[ℂ] TraceClassOp H)) := by
   rw [dualMapL_one]
   exact isTwoPositive_one
 
 open OperatorPositiveMap in
 /-- **Sums.** -/
-theorem isTwoPositive_dualMapL_add (b : HilbertBasis ℕ ℂ H)
+theorem isTwoPositive_dualMapL_add (b : HilbertBasis ι ℂ H)
     {Φ Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} (hΦ : IsTwoPositive (dualMapL b Φ))
     (hΨ : IsTwoPositive (dualMapL b Ψ)) : IsTwoPositive (dualMapL b (Φ + Ψ)) := by
   rw [dualMapL_add]
@@ -660,7 +661,7 @@ theorem isTwoPositive_dualMapL_add (b : HilbertBasis ℕ ℂ H)
 
 open OperatorPositiveMap in
 /-- **Finite sums.** -/
-theorem isTwoPositive_dualMapL_sum (b : HilbertBasis ℕ ℂ H) {κ : Type*} {s : Finset κ}
+theorem isTwoPositive_dualMapL_sum (b : HilbertBasis ι ℂ H) {κ : Type*} {s : Finset κ}
     {Ψ : κ → TraceClassOp H →L[ℂ] TraceClassOp H}
     (h : ∀ i ∈ s, IsTwoPositive (dualMapL b (Ψ i))) :
     IsTwoPositive (dualMapL b (∑ i ∈ s, Ψ i)) := by
@@ -669,7 +670,7 @@ theorem isTwoPositive_dualMapL_sum (b : HilbertBasis ℕ ℂ H) {κ : Type*} {s 
 
 open OperatorPositiveMap in
 /-- **Nonnegative real scalars.** -/
-theorem isTwoPositive_dualMapL_smul (b : HilbertBasis ℕ ℂ H)
+theorem isTwoPositive_dualMapL_smul (b : HilbertBasis ι ℂ H)
     {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} {r : ℝ} (hr : 0 ≤ r)
     (hΨ : IsTwoPositive (dualMapL b Ψ)) : IsTwoPositive (dualMapL b (r • Ψ)) := by
   rw [dualMapL_real_smul]
@@ -677,7 +678,7 @@ theorem isTwoPositive_dualMapL_smul (b : HilbertBasis ℕ ℂ H)
 
 open OperatorPositiveMap in
 /-- **Iterates.**  This is the `(Σ ∘ R(λ))ⁿ` of a Neumann series. -/
-theorem isTwoPositive_dualMapL_pow (b : HilbertBasis ℕ ℂ H)
+theorem isTwoPositive_dualMapL_pow (b : HilbertBasis ι ℂ H)
     {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} (hΨ : IsTwoPositive (dualMapL b Ψ)) (n : ℕ) :
     IsTwoPositive (dualMapL b (Ψ ^ n)) := by
   rw [dualMapL_pow]
@@ -690,7 +691,7 @@ Neumann-series API: `hasSum_geometric_of_norm_lt_one` produces
 `HasSum (fun n => R * (Σ * R) ^ n) (R * (1 - Σ * R)⁻¹)`, which is exactly the resolvent of a
 bounded perturbation.  Only the partial sums are used, through
 `isTwoPositive_dualMapL_of_tendsto` along `atTop` on `Finset κ`. -/
-theorem isTwoPositive_dualMapL_of_hasSum (b : HilbertBasis ℕ ℂ H) {κ : Type*}
+theorem isTwoPositive_dualMapL_of_hasSum (b : HilbertBasis ι ℂ H) {κ : Type*}
     {Ψn : κ → TraceClassOp H →L[ℂ] TraceClassOp H} {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
     (hTwo : ∀ i, IsTwoPositive (dualMapL b (Ψn i))) (hsum : HasSum Ψn Ψ) :
     IsTwoPositive (dualMapL b Ψ) := by
@@ -703,7 +704,7 @@ theorem isTwoPositive_dualMapL_of_hasSum (b : HilbertBasis ℕ ℂ H) {κ : Type
 
 open OperatorPositiveMap in
 /-- **A summable family.**  The `tsum` form of `isTwoPositive_dualMapL_of_hasSum`. -/
-theorem isTwoPositive_dualMapL_tsum (b : HilbertBasis ℕ ℂ H) {κ : Type*}
+theorem isTwoPositive_dualMapL_tsum (b : HilbertBasis ι ℂ H) {κ : Type*}
     {Ψn : κ → TraceClassOp H →L[ℂ] TraceClassOp H}
     (hTwo : ∀ i, IsTwoPositive (dualMapL b (Ψn i))) (hsum : Summable Ψn) :
     IsTwoPositive (dualMapL b (∑' i, Ψn i)) :=
@@ -721,7 +722,7 @@ theorem trace_mul_sandwich_star (A V : H →L[ℂ] H) (T : TraceClassOp H) :
   exact (trace_mul_comm T.isTraceClass _).symm
 
 /-- **The dual of the Kraus map `x ↦ A x A⋆` is `V ↦ A⋆ V A`.** -/
-theorem dualMap_sandwich_star (b : HilbertBasis ℕ ℂ H) (A V : H →L[ℂ] H) :
+theorem dualMap_sandwich_star (b : HilbertBasis ι ℂ H) (A V : H →L[ℂ] H) :
     dualMap (sandwich A (star A)) V = star A * V * A := by
   refine pairing_injective ?_
   rw [pairing_dualMap b]
@@ -731,14 +732,14 @@ theorem dualMap_sandwich_star (b : HilbertBasis ℕ ℂ H) (A V : H →L[ℂ] H)
 
 /-- **The dual of `x ↦ A x A⋆` is the sandwich `V ↦ A⋆ V A` of
 `OperatorPositiveMap.sandwichCLM`.** -/
-theorem dualMapL_sandwich_star (b : HilbertBasis ℕ ℂ H) (A : H →L[ℂ] H) :
+theorem dualMapL_sandwich_star (b : HilbertBasis ι ℂ H) (A : H →L[ℂ] H) :
     dualMapL b (sandwich A (star A)) = OperatorPositiveMap.sandwichCLM A :=
   ContinuousLinearMap.ext fun V => by
     rw [dualMapL_apply, dualMap_sandwich_star b, OperatorPositiveMap.sandwichCLM_apply]
 
 open OperatorPositiveMap in
 /-- **The dual of a single Kraus sandwich is 2-positive.** -/
-theorem isTwoPositive_dualMapL_sandwich_star (b : HilbertBasis ℕ ℂ H) (A : H →L[ℂ] H) :
+theorem isTwoPositive_dualMapL_sandwich_star (b : HilbertBasis ι ℂ H) (A : H →L[ℂ] H) :
     IsTwoPositive (dualMapL b (sandwich A (star A))) := by
   rw [dualMapL_sandwich_star b A]
   exact isTwoPositive_sandwichCLM A

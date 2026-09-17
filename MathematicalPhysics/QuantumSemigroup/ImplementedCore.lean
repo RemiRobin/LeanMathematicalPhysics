@@ -79,6 +79,7 @@ of the generator.  Density comes from `D(A)` being the range of `R`, and invaria
 open Filter Topology
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {ι : Type*}
 
 /-! ### Density of the span of the matrix units over a dense set -/
 
@@ -90,7 +91,7 @@ namespace TraceClassOp
 The closure of the span contains *every* `|x⟩⟨y|`, because `(y, x) ↦ |x⟩⟨y|` is jointly
 trace-norm continuous, and in particular the matrix units of a Hilbert basis.
 `C0Semigroup.dense_genRankOneSpan` below is the special case `O = D(A)`. -/
-theorem dense_span_mkRankOne (b : HilbertBasis ℕ ℂ H) {O : Set H} (hO : Dense O) :
+theorem dense_span_mkRankOne (b : HilbertBasis ι ℂ H) {O : Set H} (hO : Dense O) :
     Dense ((Submodule.span ℂ {z : TraceClassOp H | ∃ y ∈ O, ∃ x ∈ O, z = mkRankOne y x} :
       Submodule ℂ (TraceClassOp H)) : Set (TraceClassOp H)) := by
   set D : Submodule ℂ (TraceClassOp H) :=
@@ -136,7 +137,7 @@ lemma mkRankOne_mem_genRankOneSpan {u v : H} (hu : u ∈ P.genDomain) (hv : v �
 
 /-- **`D₀` lies in the domain of the generator of the implemented semigroup**, by the product
 rule `hasGeneratorAt_implemented` and linearity. -/
-theorem genRankOneSpan_le_genDomain (b : HilbertBasis ℕ ℂ H) :
+theorem genRankOneSpan_le_genDomain (b : HilbertBasis ι ℂ H) :
     P.genRankOneSpan ≤ (P.implemented b).genDomain := by
   refine Submodule.span_le.mpr ?_
   rintro x ⟨u, ⟨a, hu⟩, v, ⟨c, hv⟩, rfl⟩
@@ -146,7 +147,7 @@ theorem genRankOneSpan_le_genDomain (b : HilbertBasis ℕ ℂ H) :
 
 The case `O = D(A)` of `TraceClassOp.dense_span_mkRankOne`, using that the domain of the
 generator is dense (`C0Semigroup.dense_genDomain`). -/
-theorem dense_genRankOneSpan (b : HilbertBasis ℕ ℂ H) :
+theorem dense_genRankOneSpan (b : HilbertBasis ι ℂ H) :
     Dense (P.genRankOneSpan : Set (TraceClassOp H)) := by
   have hset : {z : TraceClassOp H | ∃ y ∈ (P.genDomain : Set H), ∃ x ∈ (P.genDomain : Set H),
       z = TraceClassOp.mkRankOne y x} = P.genRankOneSet :=
@@ -158,7 +159,7 @@ theorem dense_genRankOneSpan (b : HilbertBasis ℕ ℂ H) :
 
 /-- **`D₀` is invariant under the implemented semigroup**: `Φ t |u⟩⟨v| = |P t u⟩⟨P t v|`, and the
 flow of `P` preserves `D(A)`. -/
-theorem implemented_apply_mem_genRankOneSpan (b : HilbertBasis ℕ ℂ H) {t : ℝ} (ht : 0 ≤ t)
+theorem implemented_apply_mem_genRankOneSpan (b : HilbertBasis ι ℂ H) {t : ℝ} (ht : 0 ≤ t)
     {x : TraceClassOp H} (hx : x ∈ P.genRankOneSpan) :
     P.implemented b t x ∈ P.genRankOneSpan := by
   induction hx using Submodule.span_induction with
@@ -186,7 +187,7 @@ implemented semigroup.**
 This is Engel–Nagel II.1.7 (`C0Semigroup.hasCore_of_invariant`) applied to `Φ`: `D₀` sits in the
 domain, is dense, and is invariant.  It is the statement quoted from Davies in step 2 of Lemma
 3.2 of Gondolf–Möbus–Rouzé. -/
-theorem hasCore_generator_implemented (b : HilbertBasis ℕ ℂ H) :
+theorem hasCore_generator_implemented (b : HilbertBasis ι ℂ H) :
     (P.implemented b).generator.HasCore P.genRankOneSpan :=
   hasCore_of_invariant (genRankOneSpan_le_genDomain b) (dense_genRankOneSpan b)
     fun _t ht _x hx => implemented_apply_mem_genRankOneSpan b ht hx
@@ -196,7 +197,7 @@ theorem hasCore_generator_implemented (b : HilbertBasis ℕ ℂ H) :
 
 Beware the bra slot: the value is `|u⟩⟨A v|`, not `|u⟩⟨A⋆ v|`.  The rank-one map is
 conjugate-linear in the bra vector, and the orbit `t ↦ P t v` sits there unconjugated. -/
-theorem generator_implemented_mkRankOne (b : HilbertBasis ℕ ℂ H) {u a v c : H}
+theorem generator_implemented_mkRankOne (b : HilbertBasis ι ℂ H) {u a v c : H}
     (hu : P.HasGeneratorAt u a) (hv : P.HasGeneratorAt v c)
     (hmem : TraceClassOp.mkRankOne v u ∈ (P.implemented b).genDomain) :
     (P.implemented b).generator ⟨TraceClassOp.mkRankOne v u, hmem⟩
@@ -206,7 +207,7 @@ theorem generator_implemented_mkRankOne (b : HilbertBasis ℕ ℂ H) {u a v c : 
 /-- **The sequential form of the core property for the implemented semigroup.**  Every `x` in
 the domain of the generator of `Φ` is a trace-norm limit of finite sums of matrix units with
 entries in `D(A)`, along which the generator converges as well. -/
-theorem exists_seq_tendsto_generator_implemented (b : HilbertBasis ℕ ℂ H)
+theorem exists_seq_tendsto_generator_implemented (b : HilbertBasis ι ℂ H)
     (x : (P.implemented b).genDomain) :
     ∃ u : ℕ → TraceClassOp H, ∃ v : ℕ → TraceClassOp H, (∀ n, u n ∈ P.genRankOneSpan) ∧
       (∀ n, (P.implemented b).HasGeneratorAt (u n) (v n)) ∧
@@ -224,7 +225,7 @@ The set where `Φ.HasGeneratorAt (S x) (B x)` holds is a submodule (both maps ar
 relation is linear in the pair), and it is closed, because it is the preimage of the graph of the
 generator — a closed set (`C0Semigroup.isClosed_generator`) — under the continuous map
 `x ↦ (S x, B x)`.  The matrix units span a dense subspace, so it is everything. -/
-theorem hasGeneratorAt_of_forall_mkRankOne (b : HilbertBasis ℕ ℂ H)
+theorem hasGeneratorAt_of_forall_mkRankOne (b : HilbertBasis ι ℂ H)
     {Φ : C0Semigroup ℂ (TraceClassOp H)} (S B : TraceClassOp H →L[ℂ] TraceClassOp H)
     (h : ∀ v u : H, Φ.HasGeneratorAt (S (TraceClassOp.mkRankOne v u))
       (B (TraceClassOp.mkRankOne v u))) (x : TraceClassOp H) :
@@ -323,7 +324,7 @@ lemma mem_sandwichLaplaceRange (hT : P.HasExpBound Mb wb) (hlam : wb < lam)
 On a matrix unit this is the product rule `hasGeneratorAt_implemented` applied to
 `R u, R v ∈ D(A)`; the general case follows because both sides are bounded operators of `x` and
 the relation is closed (`hasGeneratorAt_of_forall_mkRankOne`). -/
-theorem hasGeneratorAt_implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H)
+theorem hasGeneratorAt_implemented_sandwichLaplace (b : HilbertBasis ι ℂ H)
     (hT : P.HasExpBound Mb wb) (hlam : wb < lam) (x : TraceClassOp H) :
     (P.implemented b).HasGeneratorAt (P.sandwichLaplace hT hlam x)
       (P.sandwichLaplaceGen hT hlam x) := by
@@ -348,7 +349,7 @@ theorem hasGeneratorAt_implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H)
     (hasGeneratorAt_laplaceGen hT hlam v)
 
 /-- `D₁` lies in the domain of the generator of the implemented semigroup. -/
-theorem sandwichLaplaceRange_le_genDomain (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+theorem sandwichLaplaceRange_le_genDomain (b : HilbertBasis ι ℂ H) (hT : P.HasExpBound Mb wb)
     (hlam : wb < lam) : P.sandwichLaplaceRange hT hlam ≤ (P.implemented b).genDomain := by
   rintro z ⟨x, rfl⟩
   exact ⟨_, hasGeneratorAt_implemented_sandwichLaplace b hT hlam x⟩
@@ -360,7 +361,7 @@ theorem exists_laplace_eq (hT : P.HasExpBound Mb wb) (hlam : wb < lam) {x : H}
 
 /-- **`D₁` is dense in `𝓢¹(H)`.**  It contains every `|x⟩⟨y|` with `x, y ∈ D(A)`, because
 `D(A)` is the range of the resolvent, and those are dense. -/
-theorem dense_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+theorem dense_sandwichLaplaceRange (b : HilbertBasis ι ℂ H) (hT : P.HasExpBound Mb wb)
     (hlam : wb < lam) :
     Dense ((P.sandwichLaplaceRange hT hlam : Submodule ℂ (TraceClassOp H)) :
       Set (TraceClassOp H)) := by
@@ -391,7 +392,7 @@ theorem dense_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBo
 
 /-- **The implemented semigroup commutes with `x ↦ R x R⋆`**, because the semigroup commutes
 with its resolvent (`C0Semigroup.apply_laplace`) and hence so do the adjoints. -/
-theorem implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+theorem implemented_sandwichLaplace (b : HilbertBasis ι ℂ H) (hT : P.HasExpBound Mb wb)
     (hlam : wb < lam) {t : ℝ} (ht : 0 ≤ t) (x : TraceClassOp H) :
     P.implemented b t (P.sandwichLaplace hT hlam x)
       = P.sandwichLaplace hT hlam (P.implemented b t x) := by
@@ -410,7 +411,7 @@ theorem implemented_sandwichLaplace (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpB
   noncomm_ring
 
 /-- **`D₁` is invariant under the implemented semigroup.** -/
-theorem implemented_apply_mem_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H)
+theorem implemented_apply_mem_sandwichLaplaceRange (b : HilbertBasis ι ℂ H)
     (hT : P.HasExpBound Mb wb) (hlam : wb < lam) {t : ℝ} (ht : 0 ≤ t) {z : TraceClassOp H}
     (hz : z ∈ P.sandwichLaplaceRange hT hlam) :
     P.implemented b t z ∈ P.sandwichLaplaceRange hT hlam := by
@@ -425,7 +426,7 @@ implemented semigroup, and on it the generator is the *bounded* expression
 (`C0Semigroup.hasGeneratorAt_implemented_sandwichLaplace`).
 
 This is the statement of step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé. -/
-theorem hasCore_sandwichLaplaceRange (b : HilbertBasis ℕ ℂ H) (hT : P.HasExpBound Mb wb)
+theorem hasCore_sandwichLaplaceRange (b : HilbertBasis ι ℂ H) (hT : P.HasExpBound Mb wb)
     (hlam : wb < lam) :
     (P.implemented b).generator.HasCore (P.sandwichLaplaceRange hT hlam) :=
   hasCore_of_invariant (sandwichLaplaceRange_le_genDomain b hT hlam)

@@ -79,6 +79,7 @@ open scoped InnerProductSpace NNReal ENNReal
 open Filter Topology
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {ι : Type*}
 
 /-! ### The implemented family -/
 
@@ -171,7 +172,7 @@ theorem mem_implementedCont {x : TraceClassOp H} :
       Tendsto (fun t => P.implementedFamily t x) (𝓝[≥] (0 : ℝ)) (𝓝 x) := Iff.rfl
 
 /-- The matrix units lie in `implementedCont`, so it is dense. -/
-theorem dense_implementedCont (b : HilbertBasis ℕ ℂ H) :
+theorem dense_implementedCont (b : HilbertBasis ι ℂ H) :
     Dense (P.implementedCont : Set (TraceClassOp H)) := by
   refine dense_of_forall_rankOne_mem b fun m n y hy => ?_
   have hyeq : y = TraceClassOp.mkRankOne (b n) (b m) :=
@@ -184,7 +185,7 @@ theorem dense_implementedCont (b : HilbertBasis ℕ ℂ H) :
 The `ε/3` argument: `Φ t` is uniformly bounded by `C²` on `[0, 1]` (`exists_bound_Icc`), the
 orbit of a matrix unit is continuous, and the matrix units span a dense subspace
 (`dense_of_forall_rankOne_mem`). -/
-theorem tendsto_implementedFamily (b : HilbertBasis ℕ ℂ H) (x : TraceClassOp H) :
+theorem tendsto_implementedFamily (b : HilbertBasis ι ℂ H) (x : TraceClassOp H) :
     Tendsto (fun t => P.implementedFamily t x) (𝓝[≥] (0 : ℝ)) (𝓝 x) := by
   obtain ⟨C, hC0, hC⟩ := P.exists_bound_Icc 1
   set K : ℝ := C ^ 2 + 1 with hKdef
@@ -243,22 +244,22 @@ variable (P : C0Semigroup ℂ H)
 The Hilbert basis is used only to prove strong continuity (through the density of the matrix
 units in `𝓢¹(H)`); the underlying family of operators does not depend on it, and neither does
 the semigroup, by `implemented_eq`. -/
-noncomputable def implemented (b : HilbertBasis ℕ ℂ H) : C0Semigroup ℂ (TraceClassOp H) where
+noncomputable def implemented (b : HilbertBasis ι ℂ H) : C0Semigroup ℂ (TraceClassOp H) where
   toFun := P.implementedFamily
   map_zero' := P.implementedFamily_zero
   map_add' _ _ hs ht := P.implementedFamily_add hs ht
   tendsto_zero' x := P.tendsto_implementedFamily b x
   map_neg' _ ht := P.implementedFamily_of_neg ht
 
-@[simp] theorem implemented_apply (b : HilbertBasis ℕ ℂ H) (t : ℝ) :
+@[simp] theorem implemented_apply (b : HilbertBasis ι ℂ H) (t : ℝ) :
     P.implemented b t = P.implementedFamily t := rfl
 
 /-- The implemented semigroup does not depend on the basis used to prove its continuity. -/
-theorem implemented_eq (b b' : HilbertBasis ℕ ℂ H) : P.implemented b = P.implemented b' := by
+theorem implemented_eq (b b' : HilbertBasis ι ℂ H) : P.implemented b = P.implemented b' := by
   ext t _
   rfl
 
-theorem implemented_apply_mkRankOne (b : HilbertBasis ℕ ℂ H) (t : ℝ) (v u : H) :
+theorem implemented_apply_mkRankOne (b : HilbertBasis ι ℂ H) (t : ℝ) (v u : H) :
     P.implemented b t (TraceClassOp.mkRankOne v u)
       = TraceClassOp.mkRankOne (P t v) (P t u) := P.implementedFamily_mkRankOne t v u
 
@@ -269,11 +270,11 @@ theorem isPositivityPreserving_implementedFamily (t : ℝ) :
     IsPositivityPreserving (P.implementedFamily t) :=
   TraceClassOp.isPositivityPreserving_sandwich_star (P t)
 
-theorem isPositivityPreserving_implemented (b : HilbertBasis ℕ ℂ H) (t : ℝ) :
+theorem isPositivityPreserving_implemented (b : HilbertBasis ι ℂ H) (t : ℝ) :
     IsPositivityPreserving (P.implemented b t) :=
   P.isPositivityPreserving_implementedFamily t
 
-theorem norm_implemented_le (b : HilbertBasis ℕ ℂ H) (t : ℝ) :
+theorem norm_implemented_le (b : HilbertBasis ι ℂ H) (t : ℝ) :
     ‖P.implemented b t‖ ≤ ‖P t‖ ^ 2 := P.norm_implementedFamily_le t
 
 /-- **A contraction semigroup implements a trace-norm contraction**: `‖Φ t‖ ≤ ‖P t‖² ≤ 1`. -/
@@ -285,13 +286,13 @@ theorem isTraceNormContracting_implementedFamily (hP : P.IsContraction) {t : ℝ
   have h2 : ‖P t‖ ^ 2 ≤ 1 := by nlinarith [norm_nonneg (P t)]
   nlinarith [norm_nonneg x]
 
-theorem isTraceNormContracting_implemented (b : HilbertBasis ℕ ℂ H) (hP : P.IsContraction)
+theorem isTraceNormContracting_implemented (b : HilbertBasis ι ℂ H) (hP : P.IsContraction)
     {t : ℝ} (ht : 0 ≤ t) : IsTraceNormContracting (P.implemented b t) :=
   P.isTraceNormContracting_implementedFamily hP ht
 
 /-- **A quasi-contraction of type `ω` implements one of type `2ω`**: the two factors `P t`
 and `(P t)⋆` each contribute `exp (ω t)`. -/
-theorem isQuasiContraction_implemented (b : HilbertBasis ℕ ℂ H) {ω : ℝ}
+theorem isQuasiContraction_implemented (b : HilbertBasis ι ℂ H) {ω : ℝ}
     (hP : P.IsQuasiContraction ω) : (P.implemented b).IsQuasiContraction (2 * ω) := by
   intro t ht
   refine (P.norm_implementedFamily_le t).trans ?_
@@ -307,7 +308,7 @@ theorem trace_implementedFamily_apply (t : ℝ) (x : TraceClassOp H) :
     trace ((P.implementedFamily t x).toCLM) = trace (star (P t) * P t * x.toCLM) :=
   TraceClassOp.trace_sandwich (P t) (star (P t)) x
 
-theorem trace_implemented_apply (b : HilbertBasis ℕ ℂ H) (t : ℝ) (x : TraceClassOp H) :
+theorem trace_implemented_apply (b : HilbertBasis ι ℂ H) (t : ℝ) (x : TraceClassOp H) :
     trace ((P.implemented b t x).toCLM) = trace (star (P t) * P t * x.toCLM) :=
   P.trace_implementedFamily_apply t x
 
@@ -319,7 +320,7 @@ theorem isTracePreserving_implementedFamily {t : ℝ} (ht : star (P t) * P t = 1
   intro x
   rw [P.trace_implementedFamily_apply t x, ht, one_mul]
 
-theorem isTracePreserving_implemented (b : HilbertBasis ℕ ℂ H) {t : ℝ}
+theorem isTracePreserving_implemented (b : HilbertBasis ι ℂ H) {t : ℝ}
     (ht : star (P t) * P t = 1) : IsTracePreserving (P.implemented b t) :=
   P.isTracePreserving_implementedFamily ht
 
@@ -349,7 +350,7 @@ semigroup, with value
 (the second form by `rankOne_left_eq_mul_star`).  Note that the bra slot produces `|u⟩⟨A v|`,
 not `|u⟩⟨A⋆ v|`: the rank-one map is conjugate-linear in the bra vector, but the orbit
 `t ↦ P t v` sits in that slot unconjugated. -/
-theorem hasGeneratorAt_implemented (b : HilbertBasis ℕ ℂ H) {u a v c : H}
+theorem hasGeneratorAt_implemented (b : HilbertBasis ι ℂ H) {u a v c : H}
     (hu : P.HasGeneratorAt u a) (hv : P.HasGeneratorAt v c) :
     (P.implemented b).HasGeneratorAt (TraceClassOp.mkRankOne v u)
       (TraceClassOp.mkRankOne v a + TraceClassOp.mkRankOne c u) := by
@@ -385,13 +386,13 @@ Positivity preservation is free (`x ↦ A x A⋆` is a conjugation), and trace p
 exactly the isometry hypothesis `(P t)⋆ (P t) = 1`.  For a merely contractive `P` the
 implemented semigroup is positivity preserving and trace-norm contracting, but *not* trace
 preserving, so it is a quantum operation and not a Markov semigroup. -/
-noncomputable def implementedMarkov (b : HilbertBasis ℕ ℂ H)
+noncomputable def implementedMarkov (b : HilbertBasis ι ℂ H)
     (hP : ∀ t : ℝ, 0 ≤ t → star (P t) * P t = 1) : QuantumMarkovSemigroup H where
   toC0Semigroup := P.implemented b
   isPositivityPreserving' t _ := P.isPositivityPreserving_implemented b t
   isTracePreserving' t ht := P.isTracePreserving_implemented b (hP t ht)
 
-@[simp] theorem implementedMarkov_apply (b : HilbertBasis ℕ ℂ H)
+@[simp] theorem implementedMarkov_apply (b : HilbertBasis ι ℂ H)
     (hP : ∀ t : ℝ, 0 ≤ t → star (P t) * P t = 1) (t : ℝ) :
     P.implementedMarkov b hP t = P.implementedFamily t := rfl
 

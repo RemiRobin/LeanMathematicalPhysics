@@ -127,140 +127,158 @@ theorem star_traceLeftFactor_mul_traceRightFactor (X : H →L[ℂ] H) :
   rw [traceLeftFactor, traceRightFactor, star_mul, ← ContinuousLinearMap.star_eq_adjoint,
     star_star, (isSelfAdjoint_absSqrt X).star_eq, mul_assoc, absSqrt_mul_absSqrt, polar_mul_abs]
 
-/-! ### The truncation projection `Q_M` -/
+/-! ### The truncation projection `Q_s` -/
 
-/-- The **truncation projection** `Q_M = ∑_{n ≤ M} |eₙ⟩⟨eₙ|`, the orthogonal projection onto the
-span of the first `M + 1` vectors of a Hilbert basis.  It is built here as a finite sum of
-rank-one operators, which makes `Q_M T Q_M` manifestly a combination of matrix units. -/
-noncomputable def basisProj (b : HilbertBasis ℕ ℂ H) (M : ℕ) : H →L[ℂ] H :=
-  ∑ i ∈ Finset.range (M + 1), rankOne (b i) (b i)
+/-- The **truncation projection** `Q_s = ∑_{i ∈ s} |eᵢ⟩⟨eᵢ|`, the orthogonal projection onto the
+span of the basis vectors indexed by a finite set `s`.  It is built here as a finite sum of
+rank-one operators, which makes `Q_s T Q_s` manifestly a combination of matrix units.
 
-variable (b : HilbertBasis ℕ ℂ H)
+The index set is an arbitrary `Finset` of the (arbitrary) index type, and all the limits below
+are taken along `atTop : Filter (Finset ι)`, i.e. "as the finite set grows".  For a basis
+indexed by `ℕ` one recovers the usual `Q_M` by taking `s = Finset.range (M + 1)`. -/
+noncomputable def basisProj (b : HilbertBasis ι ℂ H) (s : Finset ι) : H →L[ℂ] H :=
+  ∑ i ∈ s, rankOne (b i) (b i)
+
+variable (b : HilbertBasis ι ℂ H)
 
 omit [CompleteSpace H] in
-theorem basisProj_apply (M : ℕ) (x : H) :
-    basisProj b M x = ∑ i ∈ Finset.range (M + 1), (inner ℂ (b i) x : ℂ) • b i := by
+theorem basisProj_apply (s : Finset ι) (x : H) :
+    basisProj b s x = ∑ i ∈ s, (inner ℂ (b i) x : ℂ) • b i := by
   rw [basisProj, sum_apply]
   exact Finset.sum_congr rfl fun i _ => rankOne_apply _ _ _
 
 omit [CompleteSpace H] in
-/-- `Q_M` keeps the basis vectors it sees and kills the others. -/
-theorem basisProj_apply_basis (M n : ℕ) : basisProj b M (b n) = if n ≤ M then b n else 0 := by
+/-- `Q_s` keeps the basis vectors it sees. -/
+theorem basisProj_apply_basis_of_mem {s : Finset ι} {n : ι} (hn : n ∈ s) :
+    basisProj b s (b n) = b n := by
   classical
   rw [basisProj_apply]
   simp only [orthonormal_iff_ite.mp b.orthonormal, ite_smul, one_smul, zero_smul]
-  rw [Finset.sum_ite_eq' (Finset.range (M + 1)) n (fun i => b i)]
-  simp
+  rw [Finset.sum_ite_eq' s n (fun i => b i), if_pos hn]
 
-/-- `Q_M` is self-adjoint, being a sum of rank-one projections. -/
-theorem star_basisProj (M : ℕ) : star (basisProj b M) = basisProj b M := by
+omit [CompleteSpace H] in
+/-- `Q_s` kills the basis vectors it does not see. -/
+theorem basisProj_apply_basis_of_notMem {s : Finset ι} {n : ι} (hn : n ∉ s) :
+    basisProj b s (b n) = 0 := by
+  classical
+  rw [basisProj_apply]
+  simp only [orthonormal_iff_ite.mp b.orthonormal, ite_smul, one_smul, zero_smul]
+  rw [Finset.sum_ite_eq' s n (fun i => b i), if_neg hn]
+
+omit [CompleteSpace H] in
+/-- `Q_s` keeps the basis vectors it sees and kills the others. -/
+theorem basisProj_apply_basis [DecidableEq ι] (s : Finset ι) (n : ι) :
+    basisProj b s (b n) = if n ∈ s then b n else 0 := by
+  by_cases h : n ∈ s
+  · rw [if_pos h, basisProj_apply_basis_of_mem b h]
+  · rw [if_neg h, basisProj_apply_basis_of_notMem b h]
+
+/-- `Q_s` is self-adjoint, being a sum of rank-one projections. -/
+theorem star_basisProj (s : Finset ι) : star (basisProj b s) = basisProj b s := by
   rw [basisProj, star_sum]
   exact Finset.sum_congr rfl fun i _ => star_rankOne_self (b i)
 
 omit [CompleteSpace H] in
-/-- **`Q_M` is a contraction**, by Bessel's inequality. -/
-theorem norm_basisProj_le (M : ℕ) : ‖basisProj b M‖ ≤ 1 := by
+/-- **`Q_s` is a contraction**, by Bessel's inequality. -/
+theorem norm_basisProj_le (s : Finset ι) : ‖basisProj b s‖ ≤ 1 := by
+  classical
   refine ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x => ?_
   rw [one_mul]
-  have hsq : ‖basisProj b M x‖ ^ 2
-      = ∑ i ∈ Finset.range (M + 1), ‖(inner ℂ (b i) x : ℂ)‖ ^ 2 := by
+  have hsq : ‖basisProj b s x‖ ^ 2 = ∑ i ∈ s, ‖(inner ℂ (b i) x : ℂ)‖ ^ 2 := by
     rw [← inner_self_eq_norm_sq (𝕜 := ℂ), basisProj_apply,
       b.orthonormal.inner_sum (fun i => (inner ℂ (b i) x : ℂ)) (fun i => (inner ℂ (b i) x : ℂ))]
     rw [map_sum]
     refine Finset.sum_congr rfl fun i _ => ?_
     rw [RCLike.conj_mul]
     norm_cast
-  have hbessel : ∑ i ∈ Finset.range (M + 1), ‖(inner ℂ (b i) x : ℂ)‖ ^ 2 ≤ ‖x‖ ^ 2 :=
+  have hbessel : ∑ i ∈ s, ‖(inner ℂ (b i) x : ℂ)‖ ^ 2 ≤ ‖x‖ ^ 2 :=
     b.orthonormal.sum_inner_products_le x
-  nlinarith [norm_nonneg (basisProj b M x), norm_nonneg x]
+  nlinarith [norm_nonneg (basisProj b s x), norm_nonneg x]
 
 /-! ### The Hilbert–Schmidt tail -/
 
-omit [InnerProductSpace ℂ H] [CompleteSpace H] in
-/-- A series in `ℝ≥0∞` whose first `M + 1` terms have been deleted is the shifted series. -/
-private theorem tsum_ite_tail (c : ℕ → ℝ≥0∞) (M : ℕ) :
-    ∑' i, (if i ≤ M then 0 else c i) = ∑' k, c (k + (M + 1)) := by
-  have hinj : Function.Injective (fun k : ℕ => k + (M + 1)) := fun a₁ a₂ h => by
-    dsimp only at h; omega
-  have hsupp : Function.support (fun i => if i ≤ M then (0 : ℝ≥0∞) else c i)
-      ⊆ Set.range (fun k : ℕ => k + (M + 1)) := by
-    intro i hi
-    simp only [Function.mem_support, ne_eq, ite_eq_left_iff, not_forall] at hi
-    obtain ⟨hiM, -⟩ := hi
-    exact ⟨i - (M + 1), by dsimp only; omega⟩
-  rw [← hinj.tsum_eq hsupp]
-  exact tsum_congr fun k => by rw [if_neg (by omega)]
+omit [CompleteSpace H] in
+/-- `L (1 - Q_s)` kills the basis vectors `Q_s` keeps. -/
+theorem mul_one_sub_basisProj_apply_basis_of_mem (L : H →L[ℂ] H) {s : Finset ι} {i : ι}
+    (hi : i ∈ s) : (L * (1 - basisProj b s)) (b i) = 0 := by
+  rw [mul_apply_eq_comp, sub_apply, one_apply_eq_self, basisProj_apply_basis_of_mem b hi,
+    sub_self, map_zero]
 
 omit [CompleteSpace H] in
-/-- `L (1 - Q_M)` kills the basis vectors `Q_M` keeps and agrees with `L` on the others. -/
-theorem mul_one_sub_basisProj_apply_basis (L : H →L[ℂ] H) (M i : ℕ) :
-    (L * (1 - basisProj b M)) (b i) = if i ≤ M then 0 else L (b i) := by
-  rw [mul_apply_eq_comp, sub_apply, one_apply_eq_self, basisProj_apply_basis]
-  by_cases h : i ≤ M
-  · rw [if_pos h, if_pos h, sub_self, map_zero]
-  · rw [if_neg h, if_neg h, sub_zero]
+/-- `L (1 - Q_s)` agrees with `L` on the basis vectors `Q_s` does not see. -/
+theorem mul_one_sub_basisProj_apply_basis_of_notMem (L : H →L[ℂ] H) {s : Finset ι} {i : ι}
+    (hi : i ∉ s) : (L * (1 - basisProj b s)) (b i) = L (b i) := by
+  rw [mul_apply_eq_comp, sub_apply, one_apply_eq_self, basisProj_apply_basis_of_notMem b hi,
+    sub_zero]
 
 omit [CompleteSpace H] in
-/-- **The Hilbert–Schmidt sum of `L (1 - Q_M)` is the tail of that of `L`.** -/
-theorem hsSum_mul_one_sub_basisProj (L : H →L[ℂ] H) (M : ℕ) :
-    hsSum (L * (1 - basisProj b M)) b = ∑' k, (‖L (b (k + (M + 1)))‖₊ : ℝ≥0∞) ^ 2 := by
-  rw [hsSum, ← tsum_ite_tail (fun i => (‖L (b i)‖₊ : ℝ≥0∞) ^ 2) M]
+/-- **The Hilbert–Schmidt sum of `L (1 - Q_s)` is the tail of that of `L`.** -/
+theorem hsSum_mul_one_sub_basisProj (L : H →L[ℂ] H) (s : Finset ι) :
+    hsSum (L * (1 - basisProj b s)) b
+      = ∑' i : ↥((s : Set ι)ᶜ), (‖L (b i)‖₊ : ℝ≥0∞) ^ 2 := by
+  classical
+  rw [hsSum, tsum_subtype ((s : Set ι)ᶜ) (fun i => (‖L (b i)‖₊ : ℝ≥0∞) ^ 2)]
   refine tsum_congr fun i => ?_
-  rw [mul_one_sub_basisProj_apply_basis]
-  by_cases h : i ≤ M <;> simp [h]
+  by_cases h : i ∈ s
+  · rw [mul_one_sub_basisProj_apply_basis_of_mem b L h, Set.indicator_of_notMem (by simpa using h)]
+    simp
+  · rw [mul_one_sub_basisProj_apply_basis_of_notMem b L h,
+      Set.indicator_of_mem (by simpa using h)]
 
 omit [CompleteSpace H] in
 /-- Deleting terms only shrinks the Hilbert–Schmidt sum. -/
-theorem hsSum_mul_one_sub_basisProj_le (L : H →L[ℂ] H) (M : ℕ) :
-    hsSum (L * (1 - basisProj b M)) b ≤ hsSum L b := by
+theorem hsSum_mul_one_sub_basisProj_le (L : H →L[ℂ] H) (s : Finset ι) :
+    hsSum (L * (1 - basisProj b s)) b ≤ hsSum L b := by
   refine ENNReal.tsum_le_tsum fun i => ?_
-  rw [mul_one_sub_basisProj_apply_basis]
-  by_cases h : i ≤ M <;> simp [h]
+  by_cases h : i ∈ s
+  · rw [mul_one_sub_basisProj_apply_basis_of_mem b L h]
+    simp
+  · rw [mul_one_sub_basisProj_apply_basis_of_notMem b L h]
 
 /-- **The tail of the Hilbert–Schmidt sum of a Hilbert–Schmidt operator tends to zero.** -/
 theorem tendsto_hsSum_mul_one_sub_basisProj {L : H →L[ℂ] H} (hL : IsHilbertSchmidt L) :
-    Tendsto (fun M => hsSum (L * (1 - basisProj b M)) b) atTop (𝓝 0) := by
+    Tendsto (fun s : Finset ι => hsSum (L * (1 - basisProj b s)) b) atTop (𝓝 0) := by
   have hfin : ∑' i, (‖L (b i)‖₊ : ℝ≥0∞) ^ 2 ≠ ⊤ := by
     rw [show (∑' i, (‖L (b i)‖₊ : ℝ≥0∞) ^ 2) = hsSum L b from rfl, ← hsNormSq_eq L b]
     exact hL
-  have h := (ENNReal.tendsto_sum_nat_add (fun i => (‖L (b i)‖₊ : ℝ≥0∞) ^ 2) hfin).comp
-    (tendsto_add_atTop_nat 1)
-  exact h.congr fun M => (hsSum_mul_one_sub_basisProj b L M).symm
+  refine (ENNReal.tendsto_tsum_compl_atTop_zero hfin).congr fun s => ?_
+  exact (hsSum_mul_one_sub_basisProj b L s).symm
 
-/-! ### `‖(1 - Q_M) X‖₁ → 0` -/
+/-! ### `‖(1 - Q_s) X‖₁ → 0` -/
 
-/-- **The weighted bound on the tail of `X`**: `2‖(1 - Q_M) X‖₁ ≤ t ∑_{n > M} ‖L eₙ‖² + s ‖X‖₁`,
+/-- **The weighted bound on the tail of `X`**: `2‖(1 - Q_s) X‖₁ ≤ t ∑_{n ∉ s} ‖L eₙ‖² + s ‖X‖₁`,
 `L = √|X| U⋆` being the left Hilbert–Schmidt factor of `X`.  Apply
-`two_mul_traceNorm_mul_le` to the factorisation `(1 - Q_M) X = ((1 - Q_M) L⋆) · √|X|`. -/
-theorem two_mul_traceNorm_tail_mul_le (X : H →L[ℂ] H) (M : ℕ) {t s : ℝ≥0} (hts : t * s = 1) :
-    2 * traceNorm ((1 - basisProj b M) * X)
-      ≤ (t : ℝ≥0∞) * hsSum (traceLeftFactor X * (1 - basisProj b M)) b
+`two_mul_traceNorm_mul_le` to the factorisation `(1 - Q_s) X = ((1 - Q_s) L⋆) · √|X|`. -/
+theorem two_mul_traceNorm_tail_mul_le (X : H →L[ℂ] H) (S : Finset ι) {t s : ℝ≥0}
+    (hts : t * s = 1) :
+    2 * traceNorm ((1 - basisProj b S) * X)
+      ≤ (t : ℝ≥0∞) * hsSum (traceLeftFactor X * (1 - basisProj b S)) b
         + (s : ℝ≥0∞) * traceNorm X := by
-  have hfac : (1 - basisProj b M) * star (traceLeftFactor X) * traceRightFactor X
-      = (1 - basisProj b M) * X := by
+  have hfac : (1 - basisProj b S) * star (traceLeftFactor X) * traceRightFactor X
+      = (1 - basisProj b S) * X := by
     rw [mul_assoc, star_traceLeftFactor_mul_traceRightFactor]
-  have hstar : star ((1 - basisProj b M) * star (traceLeftFactor X))
-      = traceLeftFactor X * (1 - basisProj b M) := by
+  have hstar : star ((1 - basisProj b S) * star (traceLeftFactor X))
+      = traceLeftFactor X * (1 - basisProj b S) := by
     rw [star_mul, star_star, star_sub, star_one, star_basisProj]
-  have h := two_mul_traceNorm_mul_le ((1 - basisProj b M) * star (traceLeftFactor X))
+  have h := two_mul_traceNorm_mul_le ((1 - basisProj b S) * star (traceLeftFactor X))
     (traceRightFactor X) hts
   rwa [hfac, hstar, hsNormSq_traceRightFactor, hsNormSq_eq _ b] at h
 
 /-- The same bound, read in `ℝ`: every quantity in sight is finite. -/
-theorem two_mul_traceNorm_tail_mul_le_toReal {X : H →L[ℂ] H} (hX : IsTraceClass X) (M : ℕ)
-    {t : ℝ} (ht : 0 < t) :
-    2 * (traceNorm ((1 - basisProj b M) * X)).toReal
-      ≤ t * (hsSum (traceLeftFactor X * (1 - basisProj b M)) b).toReal
+theorem two_mul_traceNorm_tail_mul_le_toReal {X : H →L[ℂ] H} (hX : IsTraceClass X)
+    (S : Finset ι) {t : ℝ} (ht : 0 < t) :
+    2 * (traceNorm ((1 - basisProj b S) * X)).toReal
+      ≤ t * (hsSum (traceLeftFactor X * (1 - basisProj b S)) b).toReal
         + t⁻¹ * (traceNorm X).toReal := by
   have hLfin : hsSum (traceLeftFactor X) b ≠ ⊤ := by
     rw [← hsNormSq_eq _ b]
     exact hX.isHilbertSchmidt_factors.1
-  have hEfin : hsSum (traceLeftFactor X * (1 - basisProj b M)) b ≠ ⊤ :=
-    ne_top_of_le_ne_top hLfin (hsSum_mul_one_sub_basisProj_le b _ M)
+  have hEfin : hsSum (traceLeftFactor X * (1 - basisProj b S)) b ≠ ⊤ :=
+    ne_top_of_le_ne_top hLfin (hsSum_mul_one_sub_basisProj_le b _ S)
   have hts : Real.toNNReal t * Real.toNNReal t⁻¹ = 1 := by
     rw [← Real.toNNReal_mul ht.le, mul_inv_cancel₀ ht.ne', Real.toNNReal_one]
-  have h := two_mul_traceNorm_tail_mul_le b X M hts
-  have hfin : (Real.toNNReal t : ℝ≥0∞) * hsSum (traceLeftFactor X * (1 - basisProj b M)) b
+  have h := two_mul_traceNorm_tail_mul_le b X S hts
+  have hfin : (Real.toNNReal t : ℝ≥0∞) * hsSum (traceLeftFactor X * (1 - basisProj b S)) b
       + (Real.toNNReal t⁻¹ : ℝ≥0∞) * traceNorm X ≠ ⊤ :=
     ENNReal.add_ne_top.mpr ⟨ENNReal.mul_ne_top ENNReal.coe_ne_top hEfin,
       ENNReal.mul_ne_top ENNReal.coe_ne_top hX⟩
@@ -272,21 +290,19 @@ theorem two_mul_traceNorm_tail_mul_le_toReal {X : H →L[ℂ] H} (hX : IsTraceCl
   simpa using h2
 
 /-- From `2 f ≤ t E + t⁻¹ N` for **every** weight `t > 0`, with `E → 0` and `N` fixed, the
-sequence `f` tends to zero: take `t = (N+1)/δ`, so that `t⁻¹ N < δ`, and then `M` large enough
-that `t E M < δ`. -/
-private lemma tendsto_zero_of_weighted_bound {f E : ℕ → ℝ} {N : ℝ}
-    (hf0 : ∀ M, 0 ≤ f M) (hN : 0 ≤ N) (hE : Tendsto E atTop (𝓝 0))
+family `f` tends to zero: take `t = (N+1)/δ`, so that `t⁻¹ N < δ`, and then use that `E` is
+eventually smaller than `δ²/(N+1)`. -/
+private lemma tendsto_zero_of_weighted_bound {α : Type*} {l : Filter α} {f E : α → ℝ} {N : ℝ}
+    (hf0 : ∀ M, 0 ≤ f M) (hN : 0 ≤ N) (hE : Tendsto E l (𝓝 0))
     (hbd : ∀ t : ℝ, 0 < t → ∀ M, 2 * f M ≤ t * E M + t⁻¹ * N) :
-    Tendsto f atTop (𝓝 0) := by
-  rw [Metric.tendsto_atTop]
+    Tendsto f l (𝓝 0) := by
+  rw [Metric.tendsto_nhds]
   intro δ hδ
   have htpos : 0 < (N + 1) / δ := by positivity
-  have hev : ∀ᶠ M in atTop, E M < δ * δ / (N + 1) := hE (Iio_mem_nhds (by positivity))
-  rw [Filter.eventually_atTop] at hev
-  obtain ⟨M₀, hM₀⟩ := hev
-  refine ⟨M₀, fun M hM => ?_⟩
+  have hev : ∀ᶠ M in l, E M < δ * δ / (N + 1) := hE (Iio_mem_nhds (by positivity))
+  filter_upwards [hev] with M hM
   have h1 : (N + 1) / δ * E M < δ := by
-    have hmul := mul_lt_mul_of_pos_left (hM₀ M hM) htpos
+    have hmul := mul_lt_mul_of_pos_left hM htpos
     have hval : (N + 1) / δ * (δ * δ / (N + 1)) = δ := by
       field_simp
     rwa [hval] at hmul
@@ -297,120 +313,119 @@ private lemma tendsto_zero_of_weighted_bound {f E : ℕ → ℝ} {N : ℝ}
   rw [Real.dist_eq, sub_zero, abs_of_nonneg (hf0 M)]
   linarith
 
-/-- **`‖(1 - Q_M) X‖₁ → 0` for a trace-class `X`.** -/
+/-- **`‖(1 - Q_s) X‖₁ → 0` for a trace-class `X`.** -/
 theorem tendsto_traceNorm_tail_mul {X : H →L[ℂ] H} (hX : IsTraceClass X) :
-    Tendsto (fun M => (traceNorm ((1 - basisProj b M) * X)).toReal) atTop (𝓝 0) := by
-  have hE : Tendsto (fun M => (hsSum (traceLeftFactor X * (1 - basisProj b M)) b).toReal)
-      atTop (𝓝 0) := by
+    Tendsto (fun s : Finset ι => (traceNorm ((1 - basisProj b s) * X)).toReal) atTop (𝓝 0) := by
+  have hE : Tendsto (fun s : Finset ι =>
+      (hsSum (traceLeftFactor X * (1 - basisProj b s)) b).toReal) atTop (𝓝 0) := by
     have h := tendsto_hsSum_mul_one_sub_basisProj b hX.isHilbertSchmidt_factors.1
     simpa [Function.comp_def] using (ENNReal.tendsto_toReal (by simp)).comp h
   refine tendsto_zero_of_weighted_bound (fun M => ENNReal.toReal_nonneg) ENNReal.toReal_nonneg
     hE fun t ht M => two_mul_traceNorm_tail_mul_le_toReal b hX M ht
 
-/-! ### `‖T - Q_M T Q_M‖₁ → 0` -/
+/-! ### `‖T - Q_s T Q_s‖₁ → 0` -/
 
 /-- The two-sided error splits into two one-sided tails:
-`X - Q_M X Q_M = (1 - Q_M) X + Q_M (X (1 - Q_M))`, and `‖X (1 - Q_M)‖₁ = ‖(1 - Q_M) X⋆‖₁`. -/
-theorem traceNorm_sub_sandwich_le (X : H →L[ℂ] H) (M : ℕ) :
-    traceNorm (X - basisProj b M * X * basisProj b M)
-      ≤ traceNorm ((1 - basisProj b M) * X) + traceNorm ((1 - basisProj b M) * star X) := by
-  have hsplit : X - basisProj b M * X * basisProj b M
-      = (1 - basisProj b M) * X + basisProj b M * (X * (1 - basisProj b M)) := by
+`X - Q_s X Q_s = (1 - Q_s) X + Q_s (X (1 - Q_s))`, and `‖X (1 - Q_s)‖₁ = ‖(1 - Q_s) X⋆‖₁`. -/
+theorem traceNorm_sub_sandwich_le (X : H →L[ℂ] H) (s : Finset ι) :
+    traceNorm (X - basisProj b s * X * basisProj b s)
+      ≤ traceNorm ((1 - basisProj b s) * X) + traceNorm ((1 - basisProj b s) * star X) := by
+  have hsplit : X - basisProj b s * X * basisProj b s
+      = (1 - basisProj b s) * X + basisProj b s * (X * (1 - basisProj b s)) := by
     noncomm_ring
   rw [hsplit]
   refine (traceNorm_add_le _ _).trans ?_
   gcongr
-  calc traceNorm (basisProj b M * (X * (1 - basisProj b M)))
-      ≤ traceNorm (X * (1 - basisProj b M)) :=
-        traceNorm_mul_le_of_norm_le_one (norm_basisProj_le b M) _
-    _ = traceNorm ((1 - basisProj b M) * star X) := by
-        rw [← traceNorm_star (X * (1 - basisProj b M)), star_mul, star_sub, star_one,
+  calc traceNorm (basisProj b s * (X * (1 - basisProj b s)))
+      ≤ traceNorm (X * (1 - basisProj b s)) :=
+        traceNorm_mul_le_of_norm_le_one (norm_basisProj_le b s) _
+    _ = traceNorm ((1 - basisProj b s) * star X) := by
+        rw [← traceNorm_star (X * (1 - basisProj b s)), star_mul, star_sub, star_one,
           star_basisProj]
 
-/-- **Finite-rank approximation in the trace norm**: `‖T - Q_M T Q_M‖₁ → 0` for every
+/-- **Finite-rank approximation in the trace norm**: `‖T - Q_s T Q_s‖₁ → 0` for every
 trace-class `T`. -/
 theorem tendsto_norm_sub_sandwich_basisProj (T : TraceClassOp H) :
-    Tendsto (fun M => ‖T - TraceClassOp.sandwich (basisProj b M) (basisProj b M) T‖)
+    Tendsto (fun s : Finset ι => ‖T - TraceClassOp.sandwich (basisProj b s) (basisProj b s) T‖)
       atTop (𝓝 0) := by
   have hstarX : IsTraceClass (star T.toCLM) := T.isTraceClass.star
-  have hsum : Tendsto (fun M => (traceNorm ((1 - basisProj b M) * T.toCLM)).toReal
-      + (traceNorm ((1 - basisProj b M) * star T.toCLM)).toReal) atTop (𝓝 0) := by
+  have hsum : Tendsto (fun s : Finset ι => (traceNorm ((1 - basisProj b s) * T.toCLM)).toReal
+      + (traceNorm ((1 - basisProj b s) * star T.toCLM)).toReal) atTop (𝓝 0) := by
     simpa using (tendsto_traceNorm_tail_mul b T.isTraceClass).add
       (tendsto_traceNorm_tail_mul b hstarX)
-  refine squeeze_zero (fun M => norm_nonneg _) (fun M => ?_) hsum
+  refine squeeze_zero (fun s => norm_nonneg _) (fun s => ?_) hsum
   have h := ENNReal.toReal_mono
     (ENNReal.add_ne_top.mpr ⟨T.isTraceClass.mul_left _, hstarX.mul_left _⟩)
-    (traceNorm_sub_sandwich_le b T.toCLM M)
+    (traceNorm_sub_sandwich_le b T.toCLM s)
   rw [ENNReal.toReal_add (T.isTraceClass.mul_left _) (hstarX.mul_left _)] at h
   rw [TraceClassOp.norm_def, TraceClassOp.toCLM_sub, TraceClassOp.toCLM_sandwich]
   exact h
 
-/-- The same limit with the `ℝ≥0∞`-valued trace norm: `‖T - Q_M T Q_M‖₁ → 0`. -/
+/-- The same limit with the `ℝ≥0∞`-valued trace norm: `‖T - Q_s T Q_s‖₁ → 0`. -/
 theorem tendsto_traceNorm_sub_sandwich_basisProj (T : TraceClassOp H) :
-    Tendsto (fun M => traceNorm (T.toCLM - basisProj b M * T.toCLM * basisProj b M))
+    Tendsto (fun s : Finset ι => traceNorm (T.toCLM - basisProj b s * T.toCLM * basisProj b s))
       atTop (𝓝 0) := by
-  have hfin : ∀ M, traceNorm (T.toCLM - basisProj b M * T.toCLM * basisProj b M) ≠ ⊤ := by
-    intro M
-    have h := (T - TraceClassOp.sandwich (basisProj b M) (basisProj b M) T).isTraceClass
+  have hfin : ∀ s : Finset ι,
+      traceNorm (T.toCLM - basisProj b s * T.toCLM * basisProj b s) ≠ ⊤ := by
+    intro s
+    have h := (T - TraceClassOp.sandwich (basisProj b s) (basisProj b s) T).isTraceClass
     rwa [TraceClassOp.toCLM_sub, TraceClassOp.toCLM_sandwich] at h
   have h := ENNReal.tendsto_ofReal (tendsto_norm_sub_sandwich_basisProj b T)
   rw [ENNReal.ofReal_zero] at h
-  refine h.congr fun M => ?_
+  refine h.congr fun s => ?_
   rw [TraceClassOp.norm_def, TraceClassOp.toCLM_sub, TraceClassOp.toCLM_sandwich,
-    ENNReal.ofReal_toReal (hfin M)]
+    ENNReal.ofReal_toReal (hfin s)]
 
 /-! ### The span of the matrix units is dense -/
 
 omit [CompleteSpace H] in
-/-- **`Q_M X Q_M = ∑_{m,n ≤ M} ⟪eₘ, X eₙ⟫ |eₘ⟩⟨eₙ|`**: the truncation of `X` is a finite
-combination of matrix units.  This is where `Q_M X Q_M` being finite rank *with range and
-co-range in the span of the first `M + 1` basis vectors* is used. -/
-theorem basisProj_mul_mul_basisProj (X : H →L[ℂ] H) (M : ℕ) :
-    basisProj b M * X * basisProj b M
-      = ∑ m ∈ Finset.range (M + 1), ∑ n ∈ Finset.range (M + 1),
-          (inner ℂ (b m) (X (b n)) : ℂ) • rankOne (b n) (b m) := by
-  have hone : ∀ m n : ℕ, rankOne (b m) (b m) * X * rankOne (b n) (b n)
-      = (inner ℂ (b m) (X (b n)) : ℂ) • rankOne (b n) (b m) := by
-    intro m n
+/-- **`Q_s X Q_s = ∑_{u,n ∈ s} ⟪e_u, X eₙ⟫ |e_u⟩⟨eₙ|`**: the truncation of `X` is a finite
+combination of matrix units.  This is where `Q_s X Q_s` being finite rank *with range and
+co-range in the span of the basis vectors indexed by `s`* is used. -/
+theorem basisProj_mul_mul_basisProj (X : H →L[ℂ] H) (s : Finset ι) :
+    basisProj b s * X * basisProj b s
+      = ∑ u ∈ s, ∑ n ∈ s, (inner ℂ (b u) (X (b n)) : ℂ) • rankOne (b n) (b u) := by
+  have hone : ∀ u n : ι, rankOne (b u) (b u) * X * rankOne (b n) (b n)
+      = (inner ℂ (b u) (X (b n)) : ℂ) • rankOne (b n) (b u) := by
+    intro u n
     ext z
     simp only [mul_apply_eq_comp, rankOne_apply, smul_apply, map_smul, smul_smul]
     ring_nf
   rw [basisProj, Finset.sum_mul, Finset.sum_mul]
   simp only [Finset.mul_sum, hone]
 
-/-- **A submodule of `𝓢¹(H)` containing every matrix unit `|eₘ⟩⟨eₙ|` is dense.**
+/-- **A submodule of `𝓢¹(H)` containing every matrix unit `|e_u⟩⟨eₙ|` is dense.**
 
-By `tendsto_norm_sub_sandwich_basisProj` every `T` is the trace-norm limit of `Q_M T Q_M`, and
-by `basisProj_mul_mul_basisProj` each `Q_M T Q_M` is a finite combination of matrix units. -/
+By `tendsto_norm_sub_sandwich_basisProj` every `T` is the trace-norm limit of `Q_s T Q_s`, and
+by `basisProj_mul_mul_basisProj` each `Q_s T Q_s` is a finite combination of matrix units. -/
 theorem dense_of_forall_rankOne_mem {S : Submodule ℂ (TraceClassOp H)}
-    (hS : ∀ (m n : ℕ) (x : TraceClassOp H), x.toCLM = rankOne (b n) (b m) → x ∈ S) :
+    (hS : ∀ (u n : ι) (x : TraceClassOp H), x.toCLM = rankOne (b n) (b u) → x ∈ S) :
     Dense (S : Set (TraceClassOp H)) := by
-  have hmem : ∀ (T : TraceClassOp H) (M : ℕ),
-      TraceClassOp.sandwich (basisProj b M) (basisProj b M) T ∈ S := by
-    intro T M
-    have hy : TraceClassOp.sandwich (basisProj b M) (basisProj b M) T
-        = ∑ m ∈ Finset.range (M + 1), ∑ n ∈ Finset.range (M + 1),
-            (inner ℂ (b m) (T.toCLM (b n)) : ℂ) • rankOneTC b m n := by
+  have hmem : ∀ (T : TraceClassOp H) (s : Finset ι),
+      TraceClassOp.sandwich (basisProj b s) (basisProj b s) T ∈ S := by
+    intro T s
+    have hy : TraceClassOp.sandwich (basisProj b s) (basisProj b s) T
+        = ∑ u ∈ s, ∑ n ∈ s, (inner ℂ (b u) (T.toCLM (b n)) : ℂ) • rankOneTC b u n := by
       refine TraceClassOp.toCLM_injective ?_
       rw [TraceClassOp.toCLM_sandwich, TraceClassOp.toCLM_sum, basisProj_mul_mul_basisProj]
-      refine Finset.sum_congr rfl fun m _ => ?_
+      refine Finset.sum_congr rfl fun u _ => ?_
       rw [TraceClassOp.toCLM_sum]
       exact Finset.sum_congr rfl fun n _ => by rw [TraceClassOp.toCLM_smul, toCLM_rankOneTC]
     rw [hy]
-    exact Submodule.sum_mem _ fun m _ => Submodule.sum_mem _ fun n _ =>
-      Submodule.smul_mem _ _ (hS m n _ rfl)
+    exact Submodule.sum_mem _ fun u _ => Submodule.sum_mem _ fun n _ =>
+      Submodule.smul_mem _ _ (hS u n _ rfl)
   intro T
-  have htend : Tendsto (fun M => TraceClassOp.sandwich (basisProj b M) (basisProj b M) T)
-      atTop (𝓝 T) := by
+  have htend : Tendsto (fun s : Finset ι =>
+      TraceClassOp.sandwich (basisProj b s) (basisProj b s) T) atTop (𝓝 T) := by
     rw [tendsto_iff_norm_sub_tendsto_zero]
     simpa [norm_sub_rev] using tendsto_norm_sub_sandwich_basisProj b T
-  exact mem_closure_of_tendsto htend (Eventually.of_forall fun M => hmem T M)
+  exact mem_closure_of_tendsto htend (Eventually.of_forall fun s => hmem T s)
 
-/-- **The span of the matrix units `|eₘ⟩⟨eₙ|` is dense in `𝓢¹(H)`.** -/
+/-- **The span of the matrix units `|e_u⟩⟨eₙ|` is dense in `𝓢¹(H)`.** -/
 theorem dense_span_rankOneTC :
-    Dense (Submodule.span ℂ (Set.range fun p : ℕ × ℕ => rankOneTC b p.1 p.2) :
+    Dense (Submodule.span ℂ (Set.range fun p : ι × ι => rankOneTC b p.1 p.2) :
       Set (TraceClassOp H)) :=
-  dense_of_forall_rankOne_mem b fun m n x hx => by
-    have hxe : x = rankOneTC b m n := TraceClassOp.toCLM_injective (by rw [hx, toCLM_rankOneTC])
+  dense_of_forall_rankOne_mem b fun u n x hx => by
+    have hxe : x = rankOneTC b u n := TraceClassOp.toCLM_injective (by rw [hx, toCLM_rankOneTC])
     rw [hxe]
-    exact Submodule.subset_span ⟨(m, n), rfl⟩
+    exact Submodule.subset_span ⟨(u, n), rfl⟩
