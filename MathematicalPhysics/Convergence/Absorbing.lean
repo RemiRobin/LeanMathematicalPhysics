@@ -883,3 +883,213 @@ theorem harris_contraction (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P
   linarith [hiter n]
 
 end QuantumMarkovSemigroup
+
+/-!
+### A Cauchy–Schwarz estimate for the trace norm
+
+`‖A B‖₁ ≤ ‖A⋆‖₂ ‖B‖₂`, in the form needed for `‖Π ρ (1-Π)‖₁ ≤ √(mass ρ)`.
+-/
+
+namespace TraceClassOp
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- `‖T‖₁ = ofReal ‖T‖` for a trace-class operator.  Natural home:
+`MathematicalPhysics/TraceClass/Banach.lean`. -/
+theorem traceNorm_eq_ofReal_norm (T : TraceClassOp H) :
+    traceNorm T.toCLM = ENNReal.ofReal ‖T‖ := by
+  rw [norm_def, ENNReal.ofReal_toReal T.isTraceClass]
+
+/-- `‖√ρ X‖₂² = tr (X⋆ ρ X)`.  Natural home: `MathematicalPhysics/TraceClass/Trace.lean`. -/
+theorem hsNormSq_sqrt_mul {ρ : H →L[ℂ] H} (hρ : 0 ≤ ρ) (X : H →L[ℂ] H) :
+    hsNormSq (CFC.sqrt ρ * X) = posTrace (star X * ρ * X) := by
+  obtain ⟨w, bb, -⟩ := exists_hilbertBasis ℂ H
+  have hpos : (0 : H →L[ℂ] H) ≤ star X * ρ * X := star_left_conjugate_nonneg hρ X
+  rw [hsNormSq_eq _ bb, posTrace_eq_tsum_re_inner hpos bb, hsSum]
+  refine tsum_congr fun i => ?_
+  have hinner : (inner ℂ (bb i) ((star X * ρ * X) (bb i)) : ℂ)
+      = inner ℂ (X (bb i)) (ρ (X (bb i))) := by
+    have h1 : (star X * ρ * X) (bb i) = star X (ρ (X (bb i))) := rfl
+    rw [h1, ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_right]
+  rw [hinner, re_inner_eq_norm_sq_sqrt hρ (X (bb i))]
+  have h2 : (CFC.sqrt ρ * X) (bb i) = CFC.sqrt ρ (X (bb i)) := rfl
+  have h3 : ((‖CFC.sqrt ρ (X (bb i))‖₊ : ℝ≥0∞)) = ENNReal.ofReal ‖CFC.sqrt ρ (X (bb i))‖ := by
+    rw [← ENNReal.ofReal_coe_nnreal (p := ‖CFC.sqrt ρ (X (bb i))‖₊), coe_nnnorm]
+  rw [h2, h3, ← ENNReal.ofReal_pow (norm_nonneg _)]
+
+/-- **Cauchy–Schwarz for the trace norm.**  If `‖A⋆‖₂² ≤ α` and `‖B‖₂² ≤ β` then
+`‖A B‖₁ ≤ √α √β`.  Proved from `two_mul_traceNorm_mul_le` with the weights
+`t = √(β+ε)/√(α+ε)`, `s = 1/t`, letting `ε → 0⁺`. -/
+theorem traceNorm_mul_le_sqrt {A B : H →L[ℂ] H} {α β : ℝ} (hα : 0 ≤ α) (hβ : 0 ≤ β)
+    (hA : hsNormSq (star A) ≤ ENNReal.ofReal α) (hB : hsNormSq B ≤ ENNReal.ofReal β) :
+    traceNorm (A * B) ≤ ENNReal.ofReal (Real.sqrt α * Real.sqrt β) := by
+  have hstep : ∀ ε : ℝ, 0 < ε →
+      traceNorm (A * B) ≤ ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
+    intro ε hε
+    have hα' : (0 : ℝ) < α + ε := by linarith
+    have hβ' : (0 : ℝ) < β + ε := by linarith
+    have hsa : 0 < Real.sqrt (α + ε) := Real.sqrt_pos.mpr hα'
+    have hsb : 0 < Real.sqrt (β + ε) := Real.sqrt_pos.mpr hβ'
+    have hsa2 : Real.sqrt (α + ε) * Real.sqrt (α + ε) = α + ε := Real.mul_self_sqrt hα'.le
+    have hsb2 : Real.sqrt (β + ε) * Real.sqrt (β + ε) = β + ε := Real.mul_self_sqrt hβ'.le
+    set tr : ℝ := Real.sqrt (β + ε) / Real.sqrt (α + ε) with htr
+    set sr : ℝ := Real.sqrt (α + ε) / Real.sqrt (β + ε) with hsr
+    have htr0 : 0 < tr := by rw [htr]; positivity
+    have hsr0 : 0 < sr := by rw [hsr]; positivity
+    have htrsr : tr * sr = 1 := by rw [htr, hsr]; field_simp
+    have harith : tr * (α + ε) + sr * (β + ε)
+        = 2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
+      have e1 : tr * (α + ε) = Real.sqrt (β + ε) * Real.sqrt (α + ε) := by
+        rw [htr, div_mul_eq_mul_div, mul_div_assoc, Real.div_sqrt]
+      have e2 : sr * (β + ε) = Real.sqrt (α + ε) * Real.sqrt (β + ε) := by
+        rw [hsr, div_mul_eq_mul_div, mul_div_assoc, Real.div_sqrt]
+      rw [e1, e2]; ring
+    set t : ℝ≥0 := tr.toNNReal with ht
+    set s : ℝ≥0 := sr.toNNReal with hs
+    have hts : t * s = 1 := by
+      rw [ht, hs, ← Real.toNNReal_mul htr0.le, htrsr, Real.toNNReal_one]
+    have hmain := two_mul_traceNorm_mul_le A B hts
+    have hcoeT : (t : ℝ≥0∞) = ENNReal.ofReal tr := rfl
+    have hcoeS : (s : ℝ≥0∞) = ENNReal.ofReal sr := rfl
+    have hub : (t : ℝ≥0∞) * hsNormSq (star A) + (s : ℝ≥0∞) * hsNormSq B
+        ≤ ENNReal.ofReal (2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε))) := by
+      have h1 : (t : ℝ≥0∞) * hsNormSq (star A) ≤ ENNReal.ofReal (tr * (α + ε)) := by
+        rw [ENNReal.ofReal_mul htr0.le, hcoeT]
+        gcongr
+        exact hA.trans (ENNReal.ofReal_le_ofReal (by linarith))
+      have h2 : (s : ℝ≥0∞) * hsNormSq B ≤ ENNReal.ofReal (sr * (β + ε)) := by
+        rw [ENNReal.ofReal_mul hsr0.le, hcoeS]
+        gcongr
+        exact hB.trans (ENNReal.ofReal_le_ofReal (by linarith))
+      refine le_trans (add_le_add h1 h2) ?_
+      rw [← ENNReal.ofReal_add (by positivity) (by positivity), harith]
+    have h2eq : ENNReal.ofReal (2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε)))
+        = 2 * ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
+      rw [ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 2)]
+      norm_num
+    have hfinal : 2 * traceNorm (A * B)
+        ≤ 2 * ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
+      rw [← h2eq]
+      exact hmain.trans hub
+    exact (ENNReal.mul_le_mul_iff_right (by norm_num) (by norm_num)).mp hfinal
+  have hcont : Continuous
+      (fun ε : ℝ => ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε))) :=
+    ENNReal.continuous_ofReal.comp
+      (((Real.continuous_sqrt.comp (continuous_const.add continuous_id)).mul
+        (Real.continuous_sqrt.comp (continuous_const.add continuous_id))))
+  have hlim : Tendsto (fun ε : ℝ => ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)))
+      (𝓝[>] (0 : ℝ)) (𝓝 (ENNReal.ofReal (Real.sqrt α * Real.sqrt β))) := by
+    have := (hcont.tendsto (0 : ℝ)).mono_left (nhdsWithin_le_nhds (s := Set.Ioi (0 : ℝ)))
+    simpa using this
+  refine ge_of_tendsto hlim ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  exact hstep ε hε
+
+end TraceClassOp
+
+namespace TraceClassOp
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+
+/-- `‖Q ρ Q‖₁ = Re tr (ρ Q)` for a projection `Q` and a positive `ρ`. -/
+theorem norm_sandwich_self {Q : H →L[ℂ] H} (hQ : IsStarProjection Q) {ρ : TraceClassOp H}
+    (hρ : 0 ≤ ρ.toCLM) : ‖sandwich Q Q ρ‖ = (trace (ρ.toCLM * Q)).re := by
+  have hpos : 0 ≤ (sandwich Q Q ρ).toCLM := by
+    have h := star_left_conjugate_nonneg hρ Q
+    rwa [hQ.isSelfAdjoint.star_eq] at h
+  have h1 : trace ((sandwich Q Q ρ).toCLM) = ((‖sandwich Q Q ρ‖ : ℝ) : ℂ) :=
+    trace_eq_norm_of_nonneg hpos
+  have h2 : trace ((sandwich Q Q ρ).toCLM) = trace (ρ.toCLM * Q) := by
+    have h3 := trace_sandwich_mul Q ρ 1
+    simp only [mul_one] at h3
+    rw [hQ.isIdempotentElem] at h3
+    exact h3
+  rw [← h2, h1, Complex.ofReal_re]
+
+/-- `‖√ρ X‖₂² = ‖X ρ X‖₁` for a self-adjoint `X`. -/
+theorem hsNormSq_sqrt_mul_selfAdjoint {ρ : TraceClassOp H} (hρ : 0 ≤ ρ.toCLM)
+    {X : H →L[ℂ] H} (hX : star X = X) :
+    hsNormSq (CFC.sqrt ρ.toCLM * X) = ENNReal.ofReal ‖sandwich X X ρ‖ := by
+  have hpos : 0 ≤ (sandwich X X ρ).toCLM := by
+    have h := star_left_conjugate_nonneg hρ X
+    rwa [hX] at h
+  have hcoe : X * ρ.toCLM * X = (sandwich X X ρ).toCLM := rfl
+  rw [hsNormSq_sqrt_mul hρ X, hX, hcoe, ← traceNorm_of_nonneg hpos, traceNorm_eq_ofReal_norm]
+
+/-- **`‖ρ - P ρ P‖₁ ≤ 2 √(m(ρ))`** for a density operator `ρ`.
+
+This corrects [RRS] (32)–(33), which claim the (false) bound `‖Π ρ (1-Π)‖₁ ≤ m(ρ)`; the
+Cauchy–Schwarz estimate only gives the square root. -/
+theorem norm_sub_compress_le {P : H →L[ℂ] H} (hP : IsStarProjection P) {ρ : TraceClassOp H}
+    (hρ : IsDensityOperator ρ.toCLM) :
+    ‖ρ - sandwich P P ρ‖ ≤ 2 * Real.sqrt (mass P ρ) := by
+  obtain ⟨hρ0, hρ1⟩ := isDensityOperator_iff.mp hρ
+  have hQ : IsStarProjection ((1 : H →L[ℂ] H) - P) := hP.one_sub
+  have hQstar : star ((1 : H →L[ℂ] H) - P) = 1 - P := hQ.isSelfAdjoint.star_eq
+  have hPstar : star P = P := hP.isSelfAdjoint.star_eq
+  have hsq : CFC.sqrt ρ.toCLM * CFC.sqrt ρ.toCLM = ρ.toCLM := CFC.sqrt_mul_sqrt_self _ hρ0
+  set r : H →L[ℂ] H := CFC.sqrt ρ.toCLM with hr
+  have hrstar : star r = r := (isSelfAdjoint_cfcSqrt ρ.toCLM).star_eq
+  set m : ℝ := mass P ρ with hm
+  have hm0 : 0 ≤ m := mass_nonneg hP hρ0
+  have hmQ : ‖sandwich ((1 : H →L[ℂ] H) - P) (1 - P) ρ‖ = m := norm_sandwich_self hQ hρ0
+  -- `a = ‖P ρ P‖₁ ≤ 1`
+  have ha1 : ‖sandwich P P ρ‖ ≤ 1 := by
+    rw [norm_sandwich_self hP hρ0]
+    have h := re_trace_mul_mono hρ0 hP.le_one
+    rw [mul_one] at h
+    have h2 : trace ρ.toCLM = ((‖ρ‖ : ℝ) : ℂ) := trace_eq_norm_of_nonneg hρ0
+    rw [h2, hρ1] at h
+    simpa using h
+  have ha0 : 0 ≤ ‖sandwich P P ρ‖ := norm_nonneg _
+  -- (B) `‖(1-P) ρ‖₁ ≤ √m`
+  have hB : ‖sandwich ((1 : H →L[ℂ] H) - P) 1 ρ‖ ≤ Real.sqrt m := by
+    have hAB : (((1 : H →L[ℂ] H) - P) * r) * r = (sandwich ((1 : H →L[ℂ] H) - P) 1 ρ).toCLM := by
+      rw [toCLM_sandwich, mul_one, mul_assoc, hsq]
+    have hstarA : star (((1 : H →L[ℂ] H) - P) * r) = r * (1 - P) := by
+      rw [star_mul, hrstar, hQstar]
+    have h1 : hsNormSq (star (((1 : H →L[ℂ] H) - P) * r)) ≤ ENNReal.ofReal m := by
+      rw [hstarA, hsNormSq_sqrt_mul_selfAdjoint hρ0 hQstar, hmQ]
+    have h2 : hsNormSq r ≤ ENNReal.ofReal 1 := by
+      have : hsNormSq (CFC.sqrt ρ.toCLM * (1 : H →L[ℂ] H))
+          = ENNReal.ofReal ‖sandwich (1 : H →L[ℂ] H) 1 ρ‖ :=
+        hsNormSq_sqrt_mul_selfAdjoint hρ0 (star_one _)
+      rw [mul_one] at this
+      simpa [hρ1] using this.le
+    have := traceNorm_mul_le_sqrt hm0 zero_le_one h1 h2
+    rw [hAB] at this
+    have hfin := (traceNorm_eq_ofReal_norm (sandwich ((1 : H →L[ℂ] H) - P) 1 ρ)) ▸ this
+    have := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp hfin
+    simpa using this
+  -- (C) `‖P ρ (1-P)‖₁ ≤ √m`
+  have hC : ‖sandwich P ((1 : H →L[ℂ] H) - P) ρ‖ ≤ Real.sqrt m := by
+    have hAB : (P * r) * (r * (1 - P)) = (sandwich P ((1 : H →L[ℂ] H) - P) ρ).toCLM := by
+      rw [toCLM_sandwich, mul_assoc, ← mul_assoc r r, hsq, mul_assoc]
+    have hstarA : star (P * r) = r * P := by rw [star_mul, hrstar, hPstar]
+    have h1 : hsNormSq (star (P * r)) ≤ ENNReal.ofReal ‖sandwich P P ρ‖ := by
+      rw [hstarA, hsNormSq_sqrt_mul_selfAdjoint hρ0 hPstar]
+    have h2 : hsNormSq (r * ((1 : H →L[ℂ] H) - P)) ≤ ENNReal.ofReal m := by
+      rw [hsNormSq_sqrt_mul_selfAdjoint hρ0 hQstar, hmQ]
+    have hcs := traceNorm_mul_le_sqrt ha0 hm0 h1 h2
+    rw [hAB] at hcs
+    have hfin := (traceNorm_eq_ofReal_norm (sandwich P ((1 : H →L[ℂ] H) - P) ρ)) ▸ hcs
+    have hle := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp hfin
+    refine hle.trans ?_
+    have : Real.sqrt ‖sandwich P P ρ‖ ≤ 1 := by
+      rw [show (1 : ℝ) = Real.sqrt 1 by simp]
+      exact Real.sqrt_le_sqrt ha1
+    nlinarith [Real.sqrt_nonneg m, Real.sqrt_nonneg ‖sandwich P P ρ‖]
+  -- (A) the decomposition
+  have hdecomp : ρ - sandwich P P ρ
+      = sandwich ((1 : H →L[ℂ] H) - P) 1 ρ + sandwich P ((1 : H →L[ℂ] H) - P) ρ := by
+    apply toCLM_injective
+    simp only [toCLM_sub, toCLM_add, toCLM_sandwich, mul_one]
+    noncomm_ring
+  rw [hdecomp]
+  calc ‖sandwich ((1 : H →L[ℂ] H) - P) 1 ρ + sandwich P ((1 : H →L[ℂ] H) - P) ρ‖
+      ≤ ‖sandwich ((1 : H →L[ℂ] H) - P) 1 ρ‖ + ‖sandwich P ((1 : H →L[ℂ] H) - P) ρ‖ :=
+        norm_add_le _ _
+    _ ≤ Real.sqrt m + Real.sqrt m := add_le_add hB hC
+    _ = 2 * Real.sqrt m := by ring
+
+end TraceClassOp
