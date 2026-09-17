@@ -1,3 +1,4 @@
+import MathematicalPhysics.Analysis.CoherentTransform
 import MathematicalPhysics.OperatorSemigroup.Instances
 import MathematicalPhysics.OperatorSemigroup.Defs
 import MathematicalPhysics.OperatorSemigroup.Bounded
