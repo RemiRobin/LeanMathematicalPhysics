@@ -67,6 +67,7 @@ open Filter Topology
 namespace Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-!
 ### A compact operator turns strong convergence into norm convergence
@@ -393,6 +394,7 @@ end Absorbing
 namespace TraceClassOp
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- `B ↦ Re tr (ρ B)` is monotone for the Loewner order, for positive `ρ`. -/
 theorem re_trace_mul_mono {ρ : TraceClassOp H} (hρ : 0 ≤ ρ.toCLM) {B₁ B₂ : H →L[ℂ] H}
@@ -447,7 +449,7 @@ theorem re_trace_mul_real_smul (ρ : TraceClassOp H) (r : ℝ) (B : H →L[ℂ] 
 
 /-! #### The dual (Heisenberg) map of a positive, trace-preserving map -/
 
-theorem dualMap_one_of_isTracePreserving (b : HilbertBasis ℕ ℂ H)
+theorem dualMap_one_of_isTracePreserving (b : HilbertBasis κ ℂ H)
     {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} (htr : IsTracePreserving Ψ) :
     dualMap Ψ 1 = 1 := by
   refine pairing_injective ?_
@@ -455,7 +457,7 @@ theorem dualMap_one_of_isTracePreserving (b : HilbertBasis ℕ ℂ H)
   ext ρ
   simp [htr ρ]
 
-theorem dualMap_mono (b : HilbertBasis ℕ ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+theorem dualMap_mono (b : HilbertBasis κ ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
     (hpos : IsPositivityPreserving Ψ) {V W : H →L[ℂ] H} (h : V ≤ W) :
     dualMap Ψ V ≤ dualMap Ψ W := by
   have hsplit : dualMap Ψ W = dualMap Ψ (W - V) + dualMap Ψ V := by
@@ -474,6 +476,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- **`ran P` is absorbing**: the mass inside `ran P` never decreases along the flow.
 Equivalently `T_t P ≥ P` for the Heisenberg dual (`proj_le_dual_proj`). -/
@@ -488,15 +491,15 @@ def IsFixingProj (S : QuantumMarkovSemigroup H) (P : H →L[ℂ] H) : Prop :=
 
 variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
 
-theorem dual_one (b : HilbertBasis ℕ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t) :
+theorem dual_one (b : HilbertBasis κ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t) :
     dualMap (S t) 1 = 1 :=
   dualMap_one_of_isTracePreserving b (S.isTracePreserving ht)
 
-theorem dual_nonneg (b : HilbertBasis ℕ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t)
+theorem dual_nonneg (b : HilbertBasis κ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t)
     {V : H →L[ℂ] H} (hV : 0 ≤ V) : 0 ≤ dualMap (S t) V :=
   dualMap_nonneg b (S.isPositivityPreserving ht) hV
 
-theorem dual_le_one (b : HilbertBasis ℕ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t)
+theorem dual_le_one (b : HilbertBasis κ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t)
     {V : H →L[ℂ] H} (hV : V ≤ 1) : dualMap (S t) V ≤ 1 := by
   rw [← dual_one b S ht]
   exact dualMap_mono b (S.isPositivityPreserving ht) hV
@@ -508,7 +511,7 @@ theorem trace_mkRankOne_mul (V : H →L[ℂ] H) (y x : H) :
 
 /-- **The absorbing property, in the Heisenberg picture, on `ran P`.**  Combined with
 `T_t P ≤ T_t 1 = 1` the inequality of `IsAbsorbing` is an equality there. -/
-theorem re_inner_dual_proj_eq (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem re_inner_dual_proj_eq (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t : ℝ} (ht : 0 ≤ t) {v : H} (hv : P v = v) :
     RCLike.re (inner ℂ v (dualMap (S t) P v)) = RCLike.re (inner ℂ v (P v)) := by
   have hkey : (inner ℂ v (dualMap (S t) P v) : ℂ) = trace ((S t (mkRankOne v v)).toCLM * P) :=
@@ -530,17 +533,17 @@ theorem re_inner_dual_proj_eq (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjectio
   rw [hkey]
   simpa using hlow
 
-theorem proj_le_dual_proj (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem proj_le_dual_proj (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t : ℝ} (ht : 0 ≤ t) : P ≤ dualMap (S t) P :=
   le_of_compress_eq (dual_nonneg b S ht hP.nonneg) (dual_le_one b S ht hP.le_one) hP hP
     hP.isIdempotentElem hP.isIdempotentElem (fun _ hv => re_inner_dual_proj_eq b hP habs ht hv)
 
-theorem dual_proj_mul_proj (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem dual_proj_mul_proj (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t : ℝ} (ht : 0 ≤ t) : dualMap (S t) P * P = P :=
   mul_proj_eq_of_compress_eq (dual_nonneg b S ht hP.nonneg) (dual_le_one b S ht hP.le_one) hP hP
     hP.isIdempotentElem hP.isIdempotentElem (fun _ hv => re_inner_dual_proj_eq b hP habs ht hv)
 
-theorem dual_proj_sub_eq (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem dual_proj_sub_eq (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t : ℝ} (ht : 0 ≤ t) :
     dualMap (S t) P - P = (1 - P) * dualMap (S t) P * (1 - P) :=
   sub_eq_compl_compress (dual_nonneg b S ht hP.nonneg) (dual_le_one b S ht hP.le_one) hP hP
@@ -553,6 +556,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
 
 /-! #### The defect operator `Y = T_{t₀}(P) - P` -/
@@ -564,28 +568,28 @@ noncomputable def defect (S : QuantumMarkovSemigroup H) (P : H →L[ℂ] H) (t�
 theorem defect_eq (S : QuantumMarkovSemigroup H) (P : H →L[ℂ] H) (t₀ : ℝ) :
     S.defect P t₀ = dualMap (S t₀) P - P := rfl
 
-theorem defect_nonneg (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem defect_nonneg (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) : 0 ≤ S.defect P t₀ :=
   sub_nonneg.mpr (proj_le_dual_proj b hP habs ht₀)
 
 /-- `Y ≤ 1 - P`.  This needs no absorbing hypothesis: it is just `T_{t₀} P ≤ T_{t₀} 1 = 1`,
 i.e. positivity and trace preservation of `S t₀`. -/
-theorem defect_le_one_sub (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P) {t₀ : ℝ}
+theorem defect_le_one_sub (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P) {t₀ : ℝ}
     (ht₀ : 0 ≤ t₀) : S.defect P t₀ ≤ 1 - P :=
   sub_le_sub_right (dual_le_one b S ht₀ hP.le_one) P
 
-theorem defect_mul_proj (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem defect_mul_proj (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) : S.defect P t₀ * P = 0 := by
   rw [defect_eq, sub_mul, dual_proj_mul_proj b hP habs ht₀, hP.isIdempotentElem, sub_self]
 
-theorem proj_mul_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem proj_mul_defect (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) : P * S.defect P t₀ = 0 := by
   have h := congrArg star (defect_mul_proj b hP habs ht₀)
   rwa [star_mul, hP.isSelfAdjoint.star_eq,
     (defect_nonneg b hP habs ht₀).isSelfAdjoint.star_eq, star_zero] at h
 
 /-- `Y = (1-P) Y (1-P)`: the defect lives entirely outside `ran P`. -/
-theorem compress_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem compress_defect (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀) :
     (1 - P) * S.defect P t₀ * (1 - P) = S.defect P t₀ := by
   have hidem : (1 - P) * (1 - P) = 1 - P := hP.one_sub.isIdempotentElem
@@ -598,7 +602,7 @@ theorem compress_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
     _ = (1 - P) * dualMap (S t₀) P * (1 - P) := by rw [hidem]
 
 /-- `ker Y = ran P` when `Y` is injective on `ker P` — hence `ker P ⊆ (ker Y)ᗮ`. -/
-theorem mem_orthogonal_ker_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem mem_orthogonal_ker_defect (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀)
     (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0) {u : H} (hu : P u = 0) :
     u ∈ (LinearMap.ker ((S.defect P t₀ : H →L[ℂ] H) : H →ₗ[ℂ] H))ᗮ := by
@@ -626,7 +630,7 @@ theorem mem_orthogonal_ker_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProje
 
 /-! #### The mass along the flow -/
 
-theorem mass_apply_eq (b : HilbertBasis ℕ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ}
+theorem mass_apply_eq (b : HilbertBasis κ ℂ H) (S : QuantumMarkovSemigroup H) {t : ℝ}
     (ht : 0 ≤ t) (P : H →L[ℂ] H) (ρ : TraceClassOp H) :
     mass P (S t ρ) = mass P ρ - (trace (ρ.toCLM * (dualMap (S t) P - P))).re := by
   rw [mass_eq_sub, mass_eq_sub, ← trace_dualMap b (S t) P ρ, S.trace_apply ht ρ, mul_sub,
@@ -648,6 +652,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
 
 /-! #### The minorisation constant `η(δ)` -/
@@ -661,7 +666,7 @@ theorem cutoffNorm_nonneg (S : QuantumMarkovSemigroup H) (P C : H →L[ℂ] H) (
 
 /-- **`η(δ) → 0` as `δ → 0⁺`.**  `f_δ(Y) → 0` strongly on `ker P = (ker Y)ᗮ`, and strong
 convergence composed with the compact operator `(1-P) C` is norm convergence. -/
-theorem tendsto_cutoffNorm (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem tendsto_cutoffNorm (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀)
     (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0) (hC : IsCompactOperator C) :
     Tendsto (S.cutoffNorm P C t₀) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
@@ -707,11 +712,12 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
 
 /-- **The minorisation step** ([RRS] §4.2, `(Min)` of the plan):
 `m (S_{t₀} ρ) ≤ (1 - δ) m ρ + δ η(δ) e_V(ρ)`. -/
-theorem mass_apply_le_minorisation (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem mass_apply_le_minorisation (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀)
     {D : Set (TraceClassOp H)} {eV : TraceClassOp H → ℝ}
     (htight : ∀ ρ ∈ D, ∀ B : H →L[ℂ] H, 0 ≤ B →
@@ -779,6 +785,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
 
 /-- **The Harris / Foster–Lyapunov contraction** (PLAN §4.3).
@@ -789,7 +796,7 @@ chain, with a constant controlled by the energy of the initial state.
 
 The constants are those of the plan: `lam = δ / (8 K)` and `θ = max (1 - δ/4) ((1+γ)/2)`,
 with `δ ∈ (0, 1]` chosen so small that `η(δ) ≤ (1 - γ) / (16 K)`. -/
-theorem harris_contraction (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem harris_contraction (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 ≤ t₀)
     (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0)
     (hC : IsCompactOperator C)
@@ -896,6 +903,7 @@ end QuantumMarkovSemigroup
 namespace TraceClassOp
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- `‖T‖₁ = ofReal ‖T‖` for a trace-class operator.  Natural home:
 `MathematicalPhysics/TraceClass/Banach.lean`. -/
@@ -993,6 +1001,7 @@ end TraceClassOp
 namespace TraceClassOp
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- `‖Q ρ Q‖₁ = Re tr (ρ Q)` for a projection `Q` and a positive `ρ`. -/
 theorem norm_sandwich_self {Q : H →L[ℂ] H} (hQ : IsStarProjection Q) {ρ : TraceClassOp H}
@@ -1100,6 +1109,7 @@ end TraceClassOp
 namespace Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- Two positive operators are ordered as soon as their quadratic forms are. -/
 theorem le_of_re_inner_le {A B : H →L[ℂ] H} (hA : 0 ≤ A) (hB : 0 ≤ B)
@@ -1127,6 +1137,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
 
 /-! #### Consequences of `IsFixingProj` -/
@@ -1143,7 +1154,7 @@ theorem isStarProjection_rankOne {v : H} (hnv : ‖v‖ = 1) :
 
 /-- **[RRS] (26)**: `T_s (|v⟩⟨v|) ≥ |v⟩⟨v|` for a unit vector `v ∈ ran P`, when the states
 supported on `ran P` are stationary. -/
-theorem rankOne_le_dual_rankOne (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem rankOne_le_dual_rankOne (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (hfix : IsFixingProj S P) {s : ℝ} (hs : 0 ≤ s) {v : H} (hv : P v = v) (hnv : ‖v‖ = 1) :
     rankOne v v ≤ dualMap (S s) (rankOne v v) := by
   have hR : IsStarProjection (rankOne v v) := isStarProjection_rankOne hnv
@@ -1166,7 +1177,7 @@ theorem rankOne_le_dual_rankOne (b : HilbertBasis ℕ ℂ H) (hP : IsStarProject
   rw [h1, hfix s hs w hw, trace_mkRankOne_mul]
 
 /-- **[RRS] (24)–(27)**: `Re ⟪v, ρ v⟫` is nondecreasing along the flow for `v ∈ ran P`. -/
-theorem re_inner_apply_le (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem re_inner_apply_le (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (hfix : IsFixingProj S P) {s : ℝ} (hs : 0 ≤ s) {ν : TraceClassOp H} (hν : 0 ≤ ν.toCLM)
     {v : H} (hv : P v = v) :
     RCLike.re (inner ℂ v (ν.toCLM v)) ≤ RCLike.re (inner ℂ v ((S s ν).toCLM v)) := by
@@ -1210,6 +1221,7 @@ end QuantumMarkovSemigroup
 namespace TraceClassOp
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 
 /-- For ordered positive trace-class operators the trace norm is additive on the difference. -/
 theorem norm_sub_of_le {X Y : TraceClassOp H} (hX : 0 ≤ X.toCLM) (hY : 0 ≤ Y.toCLM)
@@ -1228,11 +1240,12 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
 
 /-- **`IsFixingProj` implies `IsAbsorbing`.**  The converse fails: for `P = 1` the absorbing
 property is vacuous, while `IsFixingProj` says that every pure state is stationary. -/
-theorem IsFixingProj.isAbsorbing (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem IsFixingProj.isAbsorbing (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (hfix : IsFixingProj S P) : IsAbsorbing S P := by
   have hdual : ∀ t : ℝ, 0 ≤ t → P ≤ dualMap (S t) P := by
     intro t ht
@@ -1252,6 +1265,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P : H →L[ℂ] H}
 
 /-- **The quantitative form of [RRS] Lemma 5.**
@@ -1262,7 +1276,7 @@ supported on `ran P`, with the explicit rate `‖ρ_t - ρ_∞‖₁ ≤ 3 √(m
 
 The square root is unavoidable: [RRS] (32) claims `‖Π ρ (1-Π)‖₁ ≤ m(ρ)`, but Cauchy–Schwarz
 only gives `√(‖Π ρ Π‖₁ · m(ρ))`. -/
-theorem exists_limit_of_tendsto_mass (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem exists_limit_of_tendsto_mass (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (hfix : IsFixingProj S P) {ρ₀ : TraceClassOp H} (hρ₀ : IsDensityOperator ρ₀.toCLM)
     (hlim : Tendsto (fun t : ℝ => mass P (S t ρ₀)) atTop (𝓝 0)) :
     ∃ rinf : TraceClassOp H, IsDensityOperator rinf.toCLM ∧ sandwich P P rinf = rinf ∧
@@ -1388,6 +1402,7 @@ namespace QuantumMarkovSemigroup
 open TraceClassOp Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
 
 /-- `S (n t) = (S t)ⁿ`. -/
@@ -1427,7 +1442,7 @@ theorem mass_le_of_iterate (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 < t�
 Combining `harris_contraction` with the monotonicity of the mass: for every `ρ` in the
 tightness set `D`,
 `m (S t ρ) ≤ θ ^ ⌊t / t₀⌋ (m ρ + lam · e_V ρ)`  with `θ < 1` and `lam > 0`. -/
-theorem harris_exponential (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem harris_exponential (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 < t₀)
     (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0)
     (hC : IsCompactOperator C)
@@ -1448,7 +1463,7 @@ theorem harris_exponential (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P
 
 Under the Harris hypotheses together with `IsFixingProj`, every density operator of the
 tightness set converges in trace norm to a density operator supported on `ran P`. -/
-theorem tendsto_of_harris (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+theorem tendsto_of_harris (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
     (hfix : IsFixingProj S P) {t₀ : ℝ} (ht₀ : 0 < t₀)
     (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0)
     (hC : IsCompactOperator C)
