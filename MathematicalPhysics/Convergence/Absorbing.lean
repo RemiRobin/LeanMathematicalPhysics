@@ -32,15 +32,18 @@ projection `Π` onto a closed subspace `H_L`, and three hypotheses.
 
 ## Main results
 
-* `TraceClassOp.defect_nonneg`, `TraceClassOp.defect_mul_proj`, `TraceClassOp.defect_le_one_sub`,
-  `TraceClassOp.ker_defect`: the elementary structure of `Y = T_{t₀} Π - Π`.
+* `QuantumMarkovSemigroup.defect_nonneg`, `defect_mul_proj`, `defect_le_one_sub`,
+  `compress_defect`: the elementary structure of the defect `Y = T_{t₀} P - P` of
+  [RRS] Lemma 7.
+* `QuantumMarkovSemigroup.tendsto_cutoffNorm`: `η(δ) = ‖C⋆ (1-P) f_δ(Y) (1-P) C‖ → 0`.
+* `QuantumMarkovSemigroup.mass_apply_le_minorisation`: the minorisation `(Min)` of §4.2.
 * `QuantumMarkovSemigroup.harris_contraction`: the exponential decay
-  `mass ((S t₀)^n ρ) ≤ θ^n (mass ρ + lam * eV ρ)` with `θ < 1`, obtained from the `f_δ`
-  minorisation and the Lyapunov drift.
-* `QuantumMarkovSemigroup.mass_iterate_le` / `mass_apply_le`: the same in continuous time.
+  `mass ((S t₀)^n ρ) ≤ θ^n (mass ρ + lam · eV ρ)` with `0 ≤ θ < 1`.
+* `QuantumMarkovSemigroup.harris_exponential`: the same in continuous time, with the exponent
+  `⌊t / t₀⌋`.
 * `QuantumMarkovSemigroup.exists_limit_of_tendsto_mass`: the quantitative form of [RRS]
   Lemma 5 — if the mass tends to `0` then the state converges in trace norm to a state
-  supported on `H_L`, with the explicit rate `‖ρ_t - ρ_∞‖₁ ≤ 4 √(mass ρ_t)`.
+  supported on `ran P`, with the rate `‖ρ_t - ρ_∞‖₁ ≤ 3 √(mass ρ_t)`.
 * `QuantumMarkovSemigroup.tendsto_of_harris`: the qualitative theorem of [RRS] as a corollary.
 
 ## Implementation notes
@@ -49,9 +52,8 @@ Two statements of [RRS]/the plan turned out to be **wrong** and are corrected he
 
 * [RRS] (32) drops two square roots: the Cauchy–Schwarz estimate really is
   `‖Π ρ (1-Π)‖₁ ≤ √(‖Π ρ Π‖₁ ‖(1-Π) ρ (1-Π)‖₁) ≤ √(mass ρ)`, *not* `≤ mass ρ`.  Hence
-  `‖ρ - Π ρ Π‖₁ ≤ 2 √(mass ρ) + mass ρ` (`TraceClassOp.norm_sub_compress_le`) and the final
-  bound of Lemma 5 is `4 √(mass ρ_t)`, not `4 mass ρ_t`.  The exponential rate survives,
-  halved.
+  `‖ρ - Π ρ Π‖₁ ≤ 2 √(mass ρ)` (`TraceClassOp.norm_sub_compress_le`) and the final bound of
+  Lemma 5 is `3 √(mass ρ_t)`, not `3 mass ρ_t`.  The exponential rate survives, halved.
 * The monotonicity `Π ρ_{t+s} Π ≥ Π ρ_t Π` of [RRS] (23) does **not** follow from the
   absorbing property alone (take `Π = 1`: absorbing is vacuous and the claim would force
   every quantum Markov semigroup to be trivial).  What is needed, and what [RRS] (25)–(26)
@@ -169,7 +171,7 @@ theorem mul_cutoff_le {δ y : ℝ} (hδ : 0 < δ) (hy : 0 ≤ y) : y * cutoff δ
       linarith
     nlinarith [mul_nonneg hy hy, div_nonneg hy hδ.le]
 
-theorem delta_mul_one_sub_cutoff_le {δ y : ℝ} (hδ : 0 < δ) (hy : 0 ≤ y) :
+theorem delta_mul_one_sub_cutoff_le {δ y : ℝ} (hδ : 0 < δ) (_hy : 0 ≤ y) :
     δ * (1 - cutoff δ y) ≤ y := by
   unfold cutoff
   rcases le_or_gt (1 - y / δ) 0 with h | h
@@ -190,8 +192,9 @@ variable {Y : H →L[ℂ] H}
 theorem cfc_cutoff_nonneg (Y : H →L[ℂ] H) (δ : ℝ) : 0 ≤ cfc (cutoff δ) Y :=
   cfc_nonneg fun x _ => cutoff_nonneg δ x
 
-theorem cfc_cutoff_le_one {Y : H →L[ℂ] H} (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) : cfc (cutoff δ) Y ≤ 1 :=
-  cfc_le_one _ _ fun x hx => cutoff_le_one hδ (spectrum_nonneg_of_nonneg hY hx)
+theorem cfc_cutoff_le_one {Y : H →L[ℂ] H} (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
+    cfc (cutoff δ) Y ≤ 1 :=
+  cfc_le_one _ _ fun _ hx => cutoff_le_one hδ (spectrum_nonneg_of_nonneg hY hx)
 
 theorem norm_cfc_cutoff_le_one (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
     ‖cfc (cutoff δ) Y‖ ≤ 1 :=
@@ -261,7 +264,7 @@ theorem tendsto_cfc_cutoff_apply (hY : 0 ≤ Y) {u : H}
   have hδ : 0 < δ := hδpos
   have hsplit : cfc (cutoff δ) Y u
       = cfc (cutoff δ) Y (u - Y v) + (cfc (cutoff δ) Y * Y) v := by
-    simp [ContinuousLinearMap.mul_apply, ← map_add]
+    simp
   have h1 : ‖cfc (cutoff δ) Y (u - Y v)‖ ≤ ‖u - Y v‖ := by
     refine ((cfc (cutoff δ) Y).le_opNorm _).trans ?_
     nlinarith [norm_cfc_cutoff_le_one hY hδ, norm_nonneg (u - Y v),
@@ -316,11 +319,11 @@ theorem mul_proj_eq_of_compress_eq {A P Q : H →L[ℂ] H} (hA0 : 0 ≤ A) (hA1 
     have h1 : RCLike.re (inner ℂ w (A w)) = RCLike.re (inner ℂ w w) := by
       rw [hcomp w hQw, hw]
     have h2 : RCLike.re (inner ℂ w ((1 - A) w)) = 0 := by
-      simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply, inner_sub_right,
+      simp only [sub_apply, one_apply_eq_self, inner_sub_right,
         map_sub]
       rw [h1]; ring
     have h3 := eq_zero_of_re_inner_eq_zero hone h2
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply,
+    simp only [sub_apply, one_apply_eq_self,
       sub_eq_zero] at h3
     exact h3.symm
   -- on the part of `ran Q` orthogonal to `ran P` it vanishes
@@ -518,7 +521,7 @@ theorem re_inner_dual_proj_eq (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjectio
     have h1 : (0 : H →L[ℂ] H) ≤ 1 - dualMap (S t) P :=
       sub_nonneg.mpr (dual_le_one b S ht hP.le_one)
     have h2 := re_inner_nonneg_of_nonneg h1 v
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply, inner_sub_right,
+    simp only [sub_apply, one_apply_eq_self, inner_sub_right,
       map_sub] at h2
     linarith
   rw [hv] at hlow
@@ -604,7 +607,7 @@ theorem mem_orthogonal_ker_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProje
   have hz0 : S.defect P t₀ z = 0 := hz
   have hw : S.defect P t₀ ((1 - P) z) = 0 := by
     have : S.defect P t₀ ((1 - P) z) = S.defect P t₀ z - (S.defect P t₀ * P) z := by
-      simp [ContinuousLinearMap.sub_apply, map_sub]
+      simp [map_sub]
     rw [this, hz0, defect_mul_proj b hP habs ht₀]
     simp
   have hPw : P ((1 - P) z) = 0 := by
@@ -613,7 +616,7 @@ theorem mem_orthogonal_ker_defect (b : HilbertBasis ℕ ℂ H) (hP : IsStarProje
     simp
   have hzP : P z = z := by
     have := hreach _ hPw hw
-    simp only [ContinuousLinearMap.sub_apply, ContinuousLinearMap.one_apply, sub_eq_zero] at this
+    simp only [sub_apply, one_apply_eq_self, sub_eq_zero] at this
     exact this.symm
   calc (inner ℂ z u : ℂ) = inner ℂ (P z) u := by rw [hzP]
     _ = inner ℂ z (P u) := by
@@ -667,13 +670,13 @@ theorem tendsto_cutoffNorm (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P
     rw [star_sub, star_one, hP.isSelfAdjoint.star_eq]
   have hQC : IsCompactOperator (((1 : H →L[ℂ] H) - P) * C) := by
     have := hC.clm_comp ((1 : H →L[ℂ] H) - P)
-    simpa [ContinuousLinearMap.coe_mul] using this
+    simpa [ContinuousLinearMap.toLinearMap_mul] using this
   -- the composition tends to `0` in norm
   have hcomp : Tendsto (fun δ : ℝ => ‖cfc (cutoff δ) (S.defect P t₀) ∘L ((1 - P) * C)‖)
       (𝓝[>] (0 : ℝ)) (𝓝 0) := by
     refine tendsto_opNorm_comp_of_isCompactOperator (E := {u : H | P u = 0})
       (isClosed_eq (by fun_prop) continuous_const) (fun u => ?_) hQC ?_ ?_
-    · show P (((1 : H →L[ℂ] H) - P) (C u)) = 0
+    · change P (((1 : H →L[ℂ] H) - P) (C u)) = 0
       have : P (((1 : H →L[ℂ] H) - P) (C u)) = (P * (1 - P)) (C u) := rfl
       rw [this, mul_one_sub, hP.isIdempotentElem, sub_self]
       simp
@@ -796,7 +799,7 @@ theorem harris_contraction (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P
       (trace (((1 - P) * ρ.toCLM * (1 - P)) * B)).re ≤ ‖star C * B * C‖ * eV ρ)
     {γ K : ℝ} (hγ : γ < 1)
     (hlyap : ∀ ρ ∈ D, eV (S t₀ ρ) ≤ γ * eV ρ + K * mass P ρ) :
-    ∃ θ < 1, ∃ lam > 0, ∀ ρ ∈ D, ∀ n : ℕ,
+    ∃ θ, 0 ≤ θ ∧ θ < 1 ∧ ∃ lam, 0 < lam ∧ ∀ ρ ∈ D, ∀ n : ℕ,
       mass P ((S t₀ ^ n) ρ) ≤ θ ^ n * (mass P ρ + lam * eV ρ) := by
   -- normalise `K` to be positive
   set K' : ℝ := max K 1 with hK'def
@@ -863,7 +866,7 @@ theorem harris_contraction (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P
     | succ n ih =>
         have h : (S t₀ ^ (n + 1)) ρ = S t₀ ((S t₀ ^ n) ρ) := by rw [pow_succ']; rfl
         rw [h]; exact hDinv _ ih
-  refine ⟨θ, hθlt, lam, hlam0, fun ρ hρ n => ?_⟩
+  refine ⟨θ, hθ0, hθlt, lam, hlam0, fun ρ hρ n => ?_⟩
   have hiter : ∀ n : ℕ, mass P ((S t₀ ^ n) ρ) + lam * eV ((S t₀ ^ n) ρ)
       ≤ θ ^ n * (mass P ρ + lam * eV ρ) := by
     intro n
@@ -1109,7 +1112,7 @@ theorem le_of_re_inner_le {A B : H →L[ℂ] H} (hA : 0 ≤ A) (hB : 0 ≤ B)
     inner_eq_re_of_nonneg hB v
   have hrw : (inner ℂ v ((B - A) v) : ℂ)
       = ((RCLike.re (inner ℂ v (B v)) - RCLike.re (inner ℂ v (A v)) : ℝ) : ℂ) := by
-    simp only [ContinuousLinearMap.sub_apply, inner_sub_right]
+    simp only [sub_apply, inner_sub_right]
     rw [e1, e2]
     simp
   rw [hrw]
@@ -1174,7 +1177,8 @@ theorem re_inner_apply_le (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
     have e1 : (inner ℂ u (ν.toCLM u) : ℂ) = trace (ν.toCLM * rankOne u u) := by
       rw [trace_mul_comm ν.isTraceClass]
       exact (trace_mkRankOne_mul ν.toCLM u u).symm
-    have e2 : (inner ℂ u ((S s ν).toCLM u) : ℂ) = trace (ν.toCLM * dualMap (S s) (rankOne u u)) := by
+    have e2 : (inner ℂ u ((S s ν).toCLM u) : ℂ)
+        = trace (ν.toCLM * dualMap (S s) (rankOne u u)) := by
       rw [trace_dualMap b (S s) (rankOne u u) ν, trace_mul_comm (S s ν).isTraceClass]
       exact (trace_mkRankOne_mul (S s ν).toCLM u u).symm
     rw [e1, e2]
@@ -1196,7 +1200,7 @@ theorem re_inner_apply_le (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
       intro T
       conv_lhs => rw [hvu]
       rw [map_smul, inner_smul_left, inner_smul_right]
-      simp [Complex.ext_iff, mul_comm, mul_assoc, mul_left_comm]
+      simp
       ring
     rw [hscale ν.toCLM, hscale (S s ν).toCLM]
     exact mul_le_mul_of_nonneg_left (unit u hPu hnu) (by positivity)
@@ -1376,5 +1380,118 @@ theorem exists_limit_of_tendsto_mass (b : HilbertBasis ℕ ℂ H) (hP : IsStarPr
     calc ‖S t ρ₀ - rinf‖ ≤ ‖S t ρ₀ - r t‖ + ‖r t - rinf‖ := by rw [hsplit]; exact norm_add_le _ _
       _ ≤ 2 * Real.sqrt (mass P (S t ρ₀)) + mass P (S t ρ₀) := add_le_add h1 h2
       _ ≤ 3 * Real.sqrt (mass P (S t ρ₀)) := by linarith
+
+end QuantumMarkovSemigroup
+
+namespace QuantumMarkovSemigroup
+
+open TraceClassOp Absorbing
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
+
+/-- `S (n t) = (S t)ⁿ`. -/
+theorem apply_natCast_mul (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t) (n : ℕ) :
+    S ((n : ℝ) * t) = S t ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      have hcast : ((n : ℝ) + 1) * t = t + (n : ℝ) * t := by ring
+      have hnn : (0 : ℝ) ≤ (n : ℝ) * t := by positivity
+      rw [Nat.cast_succ, hcast, S.map_add ht hnn, ih, pow_succ']
+      rfl
+
+/-- **From the sampled chain to continuous time.**  The mass is nonincreasing, so the discrete
+bound at the times `n t₀` controls all times. -/
+theorem mass_le_of_iterate (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 < t₀)
+    {ρ : TraceClassOp H} (hρ : 0 ≤ ρ.toCLM) {c θ : ℝ}
+    (h : ∀ n : ℕ, mass P ((S t₀ ^ n) ρ) ≤ θ ^ n * c) {t : ℝ} (ht : 0 ≤ t) :
+    mass P (S t ρ) ≤ θ ^ ⌊t / t₀⌋₊ * c := by
+  set n : ℕ := ⌊t / t₀⌋₊ with hn
+  have hle : (n : ℝ) * t₀ ≤ t := by
+    have h1 : ((⌊t / t₀⌋₊ : ℕ) : ℝ) ≤ t / t₀ := Nat.floor_le (by positivity)
+    rw [hn]
+    rw [le_div_iff₀ ht₀] at h1
+    exact h1
+  have hpow : 0 ≤ ((S t₀ ^ n) ρ).toCLM :=
+    (IsPositivityPreserving.pow (S.isPositivityPreserving ht₀.le) n) ρ hρ
+  have hsplit : S t ρ = S (t - (n : ℝ) * t₀) ((S t₀ ^ n) ρ) := by
+    have h2 : t = (t - (n : ℝ) * t₀) + (n : ℝ) * t₀ := by ring
+    rw [show S t ρ = S ((t - (n : ℝ) * t₀) + (n : ℝ) * t₀) ρ by rw [← h2],
+      S.apply_add (by linarith) (by positivity), apply_natCast_mul S ht₀.le n]
+  rw [hsplit]
+  exact le_trans (mass_apply_le habs (by linarith) hpow) (h n)
+
+/-- **The exponential convergence theorem in continuous time.**
+
+Combining `harris_contraction` with the monotonicity of the mass: for every `ρ` in the
+tightness set `D`,
+`m (S t ρ) ≤ θ ^ ⌊t / t₀⌋ (m ρ + lam · e_V ρ)`  with `θ < 1` and `lam > 0`. -/
+theorem harris_exponential (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (habs : IsAbsorbing S P) {t₀ : ℝ} (ht₀ : 0 < t₀)
+    (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0)
+    (hC : IsCompactOperator C)
+    {D : Set (TraceClassOp H)} (hDpos : ∀ ρ ∈ D, 0 ≤ ρ.toCLM) (hDinv : ∀ ρ ∈ D, S t₀ ρ ∈ D)
+    {eV : TraceClassOp H → ℝ} (heV : ∀ ρ ∈ D, 0 ≤ eV ρ)
+    (htight : ∀ ρ ∈ D, ∀ B : H →L[ℂ] H, 0 ≤ B →
+      (trace (((1 - P) * ρ.toCLM * (1 - P)) * B)).re ≤ ‖star C * B * C‖ * eV ρ)
+    {γ K : ℝ} (hγ : γ < 1)
+    (hlyap : ∀ ρ ∈ D, eV (S t₀ ρ) ≤ γ * eV ρ + K * mass P ρ) :
+    ∃ θ, 0 ≤ θ ∧ θ < 1 ∧ ∃ lam, 0 < lam ∧ ∀ ρ ∈ D, ∀ t : ℝ, 0 ≤ t →
+      mass P (S t ρ) ≤ θ ^ ⌊t / t₀⌋₊ * (mass P ρ + lam * eV ρ) := by
+  obtain ⟨θ, hθ0, hθ1, lam, hlam, hbound⟩ :=
+    harris_contraction b hP habs ht₀.le hreach hC hDpos hDinv heV htight hγ hlyap
+  exact ⟨θ, hθ0, hθ1, lam, hlam, fun ρ hρ t ht =>
+    mass_le_of_iterate habs ht₀ (hDpos ρ hρ) (hbound ρ hρ) ht⟩
+
+/-- **The qualitative theorem of [RRS] as a corollary.**
+
+Under the Harris hypotheses together with `IsFixingProj`, every density operator of the
+tightness set converges in trace norm to a density operator supported on `ran P`. -/
+theorem tendsto_of_harris (b : HilbertBasis ℕ ℂ H) (hP : IsStarProjection P)
+    (hfix : IsFixingProj S P) {t₀ : ℝ} (ht₀ : 0 < t₀)
+    (hreach : ∀ u : H, P u = 0 → S.defect P t₀ u = 0 → u = 0)
+    (hC : IsCompactOperator C)
+    {D : Set (TraceClassOp H)} (hDpos : ∀ ρ ∈ D, 0 ≤ ρ.toCLM) (hDinv : ∀ ρ ∈ D, S t₀ ρ ∈ D)
+    {eV : TraceClassOp H → ℝ} (heV : ∀ ρ ∈ D, 0 ≤ eV ρ)
+    (htight : ∀ ρ ∈ D, ∀ B : H →L[ℂ] H, 0 ≤ B →
+      (trace (((1 - P) * ρ.toCLM * (1 - P)) * B)).re ≤ ‖star C * B * C‖ * eV ρ)
+    {γ K : ℝ} (hγ : γ < 1)
+    (hlyap : ∀ ρ ∈ D, eV (S t₀ ρ) ≤ γ * eV ρ + K * mass P ρ)
+    {ρ₀ : TraceClassOp H} (hρ₀D : ρ₀ ∈ D) (hρ₀ : IsDensityOperator ρ₀.toCLM) :
+    Tendsto (fun t : ℝ => mass P (S t ρ₀)) atTop (𝓝 0) ∧
+      ∃ rinf : TraceClassOp H, IsDensityOperator rinf.toCLM ∧ sandwich P P rinf = rinf ∧
+        Tendsto (fun t : ℝ => S t ρ₀) atTop (𝓝 rinf) := by
+  have habs : IsAbsorbing S P := IsFixingProj.isAbsorbing b hP hfix
+  obtain ⟨θ, hθ0, hθ1, lam, hlam, hbound⟩ :=
+    harris_exponential b hP habs ht₀ hreach hC hDpos hDinv heV htight hγ hlyap
+  -- the mass tends to `0`
+  have hfloor : Tendsto (fun t : ℝ => ⌊t / t₀⌋₊) atTop atTop :=
+    tendsto_nat_floor_atTop.comp (Filter.Tendsto.atTop_div_const ht₀ tendsto_id)
+  have hθpow : Tendsto (fun t : ℝ => θ ^ ⌊t / t₀⌋₊ * (mass P ρ₀ + lam * eV ρ₀)) atTop (𝓝 0) := by
+    have h1 : Tendsto (fun n : ℕ => θ ^ n) atTop (𝓝 0) :=
+      tendsto_pow_atTop_nhds_zero_of_lt_one hθ0 hθ1
+    have h2 := (h1.comp hfloor).mul_const (mass P ρ₀ + lam * eV ρ₀)
+    simpa using h2
+  have hmass : Tendsto (fun t : ℝ => mass P (S t ρ₀)) atTop (𝓝 0) := by
+    refine squeeze_zero' ?_ ?_ hθpow
+    · filter_upwards [eventually_ge_atTop (0 : ℝ)] with t ht
+      exact mass_nonneg hP (S.isPositivityPreserving ht ρ₀ (hDpos ρ₀ hρ₀D))
+    · filter_upwards [eventually_ge_atTop (0 : ℝ)] with t ht
+      exact hbound ρ₀ hρ₀D t ht
+  refine ⟨hmass, ?_⟩
+  obtain ⟨rinf, hdens, hsupp, hrate⟩ :=
+    exists_limit_of_tendsto_mass b hP hfix hρ₀ hmass
+  refine ⟨rinf, hdens, hsupp, ?_⟩
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  refine squeeze_zero' (g := fun t : ℝ => 3 * Real.sqrt (mass P (S t ρ₀))) ?_ ?_ ?_
+  · filter_upwards with t using norm_nonneg _
+  · filter_upwards [eventually_ge_atTop (0 : ℝ)] with t ht
+    exact hrate t ht
+  · have : Tendsto (fun t : ℝ => Real.sqrt (mass P (S t ρ₀))) atTop (𝓝 0) := by
+      have h := (Real.continuous_sqrt.tendsto 0).comp hmass
+      rw [Function.comp_def] at h
+      simpa using h
+    simpa using this.const_mul 3
 
 end QuantumMarkovSemigroup
