@@ -16,3 +16,10 @@ rev = "v4.33.1"
 
 [[lean_lib]]
 name = "MathematicalPhysics"
+
+# The Lean development of Rémi's own papers lives next to each paper, in `my_papers/`, and
+# imports `MathematicalPhysics` as a building block.  Nothing paper-specific goes into
+# `MathematicalPhysics/`.
+[[lean_lib]]
+name = "CvgCats"
+srcDir = "my_papers/cvg_cats"
