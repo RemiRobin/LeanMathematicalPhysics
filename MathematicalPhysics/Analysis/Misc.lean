@@ -3,7 +3,7 @@ Copyright (c) 2026 Rémi Robin. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
-import Mathlib.Analysis.InnerProductSpace.Basic
+import Mathlib.Analysis.InnerProductSpace.Adjoint
 
 /-!
 # Small general-purpose analysis lemmas
@@ -15,6 +15,7 @@ they stand.  Everything here is about a complex inner-product space.
 
 * `abs_re_inner_le` — `|Re ⟪x, y⟫| ≤ ‖x‖ ‖y‖`, the real form of Cauchy–Schwarz.
 * `two_abs_re_inner_le` — the weighted ("Peter–Paul") form `2 |Re ⟪x, y⟫| ≤ t ‖x‖² + t⁻¹ ‖y‖²`.
+* `inner_star_apply` — `⟪u, A⋆ x⟫ = ⟪A u, x⟫` for a bounded operator.
 -/
 
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
@@ -33,3 +34,8 @@ theorem two_abs_re_inner_le (x y : E) {t : ℝ} (ht : 0 < t) :
     field_simp
     ring
   linarith [h, h0, hexp]
+
+/-- `⟪u, A⋆ x⟫ = ⟪A u, x⟫`. -/
+theorem inner_star_apply [CompleteSpace E] (A : E →L[ℂ] E) (u x : E) :
+    (inner ℂ u (star A x) : ℂ) = inner ℂ (A u) x := by
+  rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_right]

@@ -385,6 +385,15 @@ theorem le_of_compress_eq {A P Q : H →L[ℂ] H} (hA0 : 0 ≤ A) (hA1 : A ≤ 1
   calc (0 : H →L[ℂ] H) ≤ star (1 - Q) * A * (1 - Q) := star_left_conjugate_nonneg hA0 _
     _ = (1 - Q) * A * (1 - Q) := by rw [hstar]
 
+/-! ### Order facts -/
+
+/-- **Monotonicity of the quadratic form** of a bounded operator. -/
+theorem re_inner_mono {A B : H →L[ℂ] H} (h : A ≤ B) (x : H) :
+    RCLike.re (inner ℂ x (A x) : ℂ) ≤ RCLike.re (inner ℂ x (B x) : ℂ) := by
+  have h0 := re_inner_nonneg_of_nonneg (sub_nonneg.mpr h) x
+  rw [sub_apply, inner_sub_right, map_sub] at h0
+  linarith
+
 end Absorbing
 
 /-!
@@ -1129,6 +1138,56 @@ theorem le_of_re_inner_le {A B : H →L[ℂ] H} (hA : 0 ≤ A) (hB : 0 ≤ B)
   refine Complex.le_def.mpr ⟨?_, ?_⟩
   · simpa using sub_nonneg.mpr (h v)
   · simp
+
+/-- **`|v⟩⟨v| ≤ ‖v‖² Π` for a vector of the range of a star projection `Π`.** -/
+theorem rankOne_le_smul_proj {P : H →L[ℂ] H} (hP : IsStarProjection P) {v : H} (hv : P v = v) :
+    (rankOne v v : H →L[ℂ] H) ≤ (‖v‖ ^ 2 : ℝ) • P := by
+  have hPsa : ∀ x y : H, (inner ℂ (P x) y : ℂ) = inner ℂ x (P y) := by
+    intro x y
+    rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+      hP.isSelfAdjoint.star_eq]
+  have hPP : ∀ x : H, P (P x) = P x := by
+    intro x
+    change (P * P) x = P x
+    rw [hP.isIdempotentElem.eq]
+  have hPsq : ∀ x : H, (inner ℂ x (P x) : ℂ) = inner ℂ (P x) (P x) := by
+    intro x
+    rw [hPsa x (P x), hPP x]
+  have hreP : ∀ x : H, RCLike.re (inner ℂ x (P x) : ℂ) = ‖P x‖ ^ 2 := by
+    intro x
+    rw [hPsq x]
+    exact inner_self_eq_norm_sq (𝕜 := ℂ) (P x)
+  have himP : ∀ x : H, RCLike.im (inner ℂ x (P x) : ℂ) = 0 := by
+    intro x
+    rw [hPsq x]
+    exact inner_self_im (𝕜 := ℂ) (P x)
+  have hreS : ∀ x : H, RCLike.re (inner ℂ x (((‖v‖ ^ 2 : ℝ) • P) x) : ℂ)
+      = ‖v‖ ^ 2 * ‖P x‖ ^ 2 := by
+    intro x
+    rw [RCLike.real_smul_eq_coe_smul (K := ℂ) ((‖v‖ : ℝ) ^ 2) P,
+      smul_apply, inner_smul_right, RCLike.re_ofReal_mul, hreP x]
+  have himS : ∀ x : H, RCLike.im (inner ℂ x (((‖v‖ ^ 2 : ℝ) • P) x) : ℂ) = 0 := by
+    intro x
+    rw [RCLike.real_smul_eq_coe_smul (K := ℂ) ((‖v‖ : ℝ) ^ 2) P,
+      smul_apply, inner_smul_right, RCLike.im_ofReal_mul, himP x, mul_zero]
+  have hnn : (0 : H →L[ℂ] H) ≤ (‖v‖ ^ 2 : ℝ) • P := by
+    refine nonneg_of_forall_inner_nonneg fun x => ?_
+    refine RCLike.nonneg_iff.mpr ⟨?_, himS x⟩
+    rw [hreS x]
+    positivity
+  refine le_of_re_inner_le (rankOne_self_nonneg v) hnn fun x => ?_
+  rw [hreS x]
+  have hl : RCLike.re (inner ℂ x (rankOne v v x) : ℂ) = ‖(inner ℂ v x : ℂ)‖ ^ 2 := by
+    have he : (inner ℂ x (rankOne v v x) : ℂ)
+        = (inner ℂ v x : ℂ) * (starRingEnd ℂ) (inner ℂ v x) := by
+      rw [rankOne_apply, inner_smul_right, inner_conj_symm]
+    rw [he, RCLike.mul_conj, ← RCLike.ofReal_pow, RCLike.ofReal_re]
+  rw [hl]
+  have hvx : (inner ℂ v x : ℂ) = inner ℂ v (P x) := by rw [← hPsa v x, hv]
+  rw [hvx]
+  calc ‖(inner ℂ v (P x) : ℂ)‖ ^ 2 ≤ (‖v‖ * ‖P x‖) ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg _) (norm_inner_le_norm (𝕜 := ℂ) v (P x)) 2
+    _ = ‖v‖ ^ 2 * ‖P x‖ ^ 2 := by ring
 
 end Absorbing
 

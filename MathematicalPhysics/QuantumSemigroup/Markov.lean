@@ -65,6 +65,14 @@ variable (P : QuantumMarkovSemigroup H)
 
 @[simp] theorem coe_toC0Semigroup : ⇑P.toC0Semigroup = ⇑P := rfl
 
+/-- The semigroup law in applied form: `S_{τ+r} ρ = S_r (S_τ ρ)`. -/
+theorem apply_add_apply (S : QuantumMarkovSemigroup H) {τ r : ℝ} (hτ : 0 ≤ τ) (hr : 0 ≤ r)
+    (ρ : TraceClassOp H) : S (τ + r) ρ = S r (S τ ρ) := by
+  have h : S.toC0Semigroup (r + τ) = (S.toC0Semigroup r).comp (S.toC0Semigroup τ) :=
+    S.toC0Semigroup.map_add hr hτ
+  have h2 := congrArg (fun A : TraceClassOp H →L[ℂ] TraceClassOp H => A ρ) h
+  simpa [add_comm] using h2
+
 /-- **The trivial quantum Markov semigroup**, `P t = 1`: a closed system with zero
 Hamiltonian, and a witness that the definition above is not vacuous. -/
 noncomputable def trivial (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]

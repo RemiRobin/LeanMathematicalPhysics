@@ -206,6 +206,41 @@ lemma generator_eq {x : T.genDomain} {y : E} (h : T.HasGeneratorAt (x : E) y) :
     T.generator x = y :=
   (T.hasGeneratorAt_generator x).unique h
 
+/-! ### Vanishing along an orbit -/
+
+/-- **The limit step of Rule C.**  If a bounded operator `K` kills `Γ_r z` for every `r` in a
+right-neighbourhood of `0`, and the orbit of `z` is right-differentiable at `0` with
+derivative `y`, then `K y = 0`. -/
+theorem eq_zero_of_hasGeneratorAt {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+    [NormedSpace ℝ F] [IsScalarTower ℝ 𝕜 F]
+    {Kop : E →L[𝕜] F} {Γ : C0Semigroup 𝕜 E} {z y : E}
+    (hg : Γ.HasGeneratorAt z y) {ε : ℝ} (hε : 0 < ε)
+    (h : ∀ r : ℝ, 0 ≤ r → r ≤ ε → Kop (Γ r z) = 0) : Kop y = 0 := by
+  have hz : Kop z = 0 := by simpa using h 0 le_rfl hε.le
+  have h1 : Tendsto (fun r : ℝ => Kop (r⁻¹ • (Γ r z - z))) (𝓝[>] (0 : ℝ)) (𝓝 (Kop y)) :=
+    (Kop.continuous.tendsto y).comp hg
+  have h2 : Tendsto (fun r : ℝ => Kop (r⁻¹ • (Γ r z - z))) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    refine Tendsto.congr' ?_ (tendsto_const_nhds (x := (0 : F)))
+    filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (gt_mem_nhds hε)] with r hr1 hr2
+    rw [ContinuousLinearMap.map_smul_of_tower, map_sub, h r (le_of_lt hr1) hr2.le, hz, sub_zero,
+      smul_zero]
+  exact tendsto_nhds_unique h1 h2
+
+omit [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] in
+/-- **The limit step at the end of Rule B.**  If `K` kills `Γ_r z` for every `r` in a
+punctured right-neighbourhood of `0`, then it kills `z`: strong continuity of `Γ` at `0`. -/
+theorem eq_zero_of_tendsto_zero {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+    {Kop : E →L[𝕜] F} {Γ : C0Semigroup 𝕜 E} {z : E}
+    {ε : ℝ} (hε : 0 < ε) (h : ∀ r : ℝ, 0 < r → r ≤ ε → Kop (Γ r z) = 0) : Kop z = 0 := by
+  have hnw : (𝓝[>] (0 : ℝ)) ≤ 𝓝[≥] (0 : ℝ) := nhdsWithin_mono _ Set.Ioi_subset_Ici_self
+  have h1 : Tendsto (fun r : ℝ => Kop (Γ r z)) (𝓝[>] (0 : ℝ)) (𝓝 (Kop z)) :=
+    (Kop.continuous.tendsto z).comp ((Γ.tendsto_zero z).mono_left hnw)
+  have h2 : Tendsto (fun r : ℝ => Kop (Γ r z)) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
+    refine Tendsto.congr' ?_ (tendsto_const_nhds (x := (0 : F)))
+    filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (gt_mem_nhds hε)] with r hr1 hr2
+    exact (h r hr1 hr2.le).symm
+  exact tendsto_nhds_unique h1 h2
+
 end Generator
 
 end C0Semigroup

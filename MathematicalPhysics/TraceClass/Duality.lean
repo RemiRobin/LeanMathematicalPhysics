@@ -142,6 +142,14 @@ theorem pairing_mkRankOne (V : H →L[ℂ] H) (y x : H) :
   rw [pairing_apply, toCLM_mkRankOne, trace_eq_tsum htc b,
     (hasSum_inner_rankOne_mul V y x b).tsum_eq]
 
+/-- `tr (ν |v⟩⟨v|) = ⟪v, ν v⟫`. -/
+theorem trace_mul_rankOne (ν : TraceClassOp H) (v : H) :
+    trace (ν.toCLM * rankOne v v) = inner ℂ v (ν.toCLM v) := by
+  rw [trace_mul_comm ν.isTraceClass]
+  have h := pairing_mkRankOne ν.toCLM v v
+  rw [pairing_apply, toCLM_mkRankOne] at h
+  exact h
+
 theorem pairing_add (V W : H →L[ℂ] H) : pairing (V + W) = pairing V + pairing W := by
   refine ContinuousLinearMap.ext fun T => ?_
   have e : (pairing V + pairing W) T = pairing V T + pairing W T := rfl
