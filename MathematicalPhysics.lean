@@ -65,6 +65,7 @@ import MathematicalPhysics.Bosonic.Unbounded.Polynomial
 import MathematicalPhysics.Bosonic.Unbounded.WeightedBound
 import MathematicalPhysics.Bosonic.Unbounded.Smooth
 import MathematicalPhysics.Bosonic.Truncation
+import MathematicalPhysics.Bosonic.DriftGeneration
 import MathematicalPhysics.Bosonic.Dyson
 import MathematicalPhysics.Convergence.Absorbing
 import MathematicalPhysics.Tutorial
