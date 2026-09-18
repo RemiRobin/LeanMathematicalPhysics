@@ -88,6 +88,30 @@ theorem ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le {𝕜 : Type*}
   rw [dist_eq_norm, e1]
   exact lt_of_le_of_lt (norm_add_le _ _) (by linarith)
 
+/-- **Weak convergence from a dense set plus a uniform bound.**  This is the Riesz
+transcription of `ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le`. -/
+theorem tendsto_inner_of_dense_of_norm_le {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] {x : ℕ → H} {x₀ : H} {C : ℝ}
+    (hb : ∀ n, ‖x n‖ ≤ C) (hb0 : ‖x₀‖ ≤ C) {D : Set H} (hD : Dense D)
+    (h : ∀ y ∈ D, Tendsto (fun n => (inner ℂ y (x n) : ℂ)) atTop (𝓝 (inner ℂ y x₀)))
+    (y : H) : Tendsto (fun n => (inner ℂ y (x n) : ℂ)) atTop (𝓝 (inner ℂ y x₀)) := by
+  have hconj : ∀ u w : H, (inner ℂ u w : ℂ) = (starRingEnd ℂ) (inner ℂ w u) :=
+    fun u w => (inner_conj_symm (𝕜 := ℂ) u w).symm
+  have hmain : ∀ u : H, Tendsto (fun n => (inner ℂ (x n) u : ℂ)) atTop
+      (𝓝 (inner ℂ x₀ u)) := by
+    refine ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le
+      (Φ := fun n => innerSL ℂ (x n)) (Φ₀ := innerSL ℂ x₀) (C := C + C) (fun n => ?_) hD ?_
+    · refine (norm_sub_le _ _).trans ?_
+      rw [innerSL_apply_norm, innerSL_apply_norm]
+      linarith [hb n]
+    · intro w hw
+      have hc := (Complex.continuous_conj.tendsto _).comp (h w hw)
+      simp only [Function.comp_def, ← hconj] at hc
+      exact hc
+  have hc := (Complex.continuous_conj.tendsto _).comp (hmain y)
+  simp only [Function.comp_def, ← hconj] at hc
+  exact hc
+
 /-- **Strong convergence of a uniformly bounded sequence of operators is uniform on compact
 sets.**  This is the one genuinely analytic ingredient of Trotter–Kato: the resolvents
 `R(lam, Aₙ)` are uniformly bounded by `(lam - ω)⁻¹`, so their strong convergence upgrades to
