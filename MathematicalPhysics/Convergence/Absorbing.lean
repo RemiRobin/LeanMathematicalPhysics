@@ -32,6 +32,14 @@ projection `Π` onto a closed subspace `H_L`, and three hypotheses.
 * **Energy**: a compact operator `C` and a functional `eV` on a set `D` of positive states,
   satisfying a *tightness* estimate and a *Foster–Lyapunov* drift condition.
 
+## What is elsewhere
+
+The two analytic ingredients are general and live in `MathematicalPhysics/Analysis/`:
+`tendsto_opNorm_comp_of_isCompactOperator` (`Analysis/CompactOperator.lean`) — strong
+convergence to `0` composed with a compact operator is norm convergence — and the cut-off
+`f_δ` with its continuous functional calculus (`Analysis/Cutoff.lean`).  The Cauchy–Schwarz
+estimate `TraceClassOp.traceNorm_mul_le_sqrt` is in `TraceClass/Approx.lean`.
+
 ## Main results
 
 * `QuantumMarkovSemigroup.defect_nonneg`, `defect_mul_proj`, `defect_le_one_sub`,
