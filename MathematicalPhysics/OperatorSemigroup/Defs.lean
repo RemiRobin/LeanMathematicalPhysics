@@ -243,4 +243,51 @@ theorem eq_zero_of_tendsto_zero {F : Type*} [NormedAddCommGroup F] [NormedSpace 
 
 end Generator
 
+/-! ### Transport along a linear isometry equivalence -/
+
+section Congr
+
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+
+/-- **A `C₀`-semigroup transported along a linear isometry equivalence.** -/
+noncomputable def congr (e : E ≃ₗᵢ[𝕜] F) (T : C0Semigroup 𝕜 E) : C0Semigroup 𝕜 F where
+  toFun t := (e.toLinearIsometry.toContinuousLinearMap).comp
+    ((T t).comp (e.symm.toLinearIsometry.toContinuousLinearMap))
+  map_zero' := by
+    refine ContinuousLinearMap.ext fun y => ?_
+    simp [T.map_zero]
+  map_add' s t hs ht := by
+    refine ContinuousLinearMap.ext fun y => ?_
+    simp only [ContinuousLinearMap.coe_comp, Function.comp_apply,
+      LinearIsometry.coe_toContinuousLinearMap, LinearIsometryEquiv.coe_toLinearIsometry]
+    rw [T.apply_add hs ht, e.symm_apply_apply]
+  tendsto_zero' y := by
+    have h := (e.continuous.tendsto (e.symm y)).comp (T.tendsto_zero (e.symm y))
+    simpa [Function.comp_def] using h
+  map_neg' t ht := by
+    refine ContinuousLinearMap.ext fun y => ?_
+    simp [T.map_neg ht]
+
+@[simp] theorem congr_apply (e : E ≃ₗᵢ[𝕜] F) (T : C0Semigroup 𝕜 E) (t : ℝ) (y : F) :
+    congr e T t y = e (T t (e.symm y)) := rfl
+
+theorem norm_congr_apply_le (e : E ≃ₗᵢ[𝕜] F) (T : C0Semigroup 𝕜 E) (t : ℝ) :
+    ‖congr e T t‖ ≤ ‖T t‖ := by
+  refine ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg _) fun y => ?_
+  rw [congr_apply, e.norm_map, ← e.symm.norm_map y]
+  exact (T t).le_opNorm _
+
+variable [NormedSpace ℝ E] [IsScalarTower ℝ 𝕜 E] [NormedSpace ℝ F] [IsScalarTower ℝ 𝕜 F]
+
+/-- The generator transports along the isometry. -/
+theorem HasGeneratorAt.congr {T : C0Semigroup 𝕜 E} {x y : E} (h : T.HasGeneratorAt x y)
+    (e : E ≃ₗᵢ[𝕜] F) : (C0Semigroup.congr e T).HasGeneratorAt (e x) (e y) := by
+  have h' := (e.continuous.tendsto y).comp h
+  refine h'.congr fun t => ?_
+  simp only [Function.comp_apply, congr_apply, e.symm_apply_apply]
+  rw [RCLike.real_smul_eq_coe_smul (K := 𝕜), RCLike.real_smul_eq_coe_smul (K := 𝕜),
+    map_smul, map_sub]
+
+end Congr
+
 end C0Semigroup

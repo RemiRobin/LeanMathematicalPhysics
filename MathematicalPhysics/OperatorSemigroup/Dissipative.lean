@@ -264,6 +264,13 @@ theorem norm_le_of_isQuasiContraction {T : C0Semigroup 𝕜 E} {ω : ℝ}
   have e2 : |ω| * t ≤ |ω| * t₀ := mul_le_mul_of_nonneg_left htt (abs_nonneg ω)
   linarith
 
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+
+/-- A quasi-contraction stays one after transport along a linear isometry equivalence. -/
+theorem IsQuasiContraction.congr {ω : ℝ} {T : C0Semigroup 𝕜 E} (hT : T.IsQuasiContraction ω)
+    (e : E ≃ₗᵢ[𝕜] F) : (C0Semigroup.congr e T).IsQuasiContraction ω :=
+  fun t ht => (norm_congr_apply_le e T t).trans (hT t ht)
+
 end C0Semigroup
 
 /-! ## Where the generation theorems live -/
