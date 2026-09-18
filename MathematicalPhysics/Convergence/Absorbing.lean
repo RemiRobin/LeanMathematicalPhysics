@@ -225,18 +225,6 @@ theorem mass_of_isDensityOperator {P : H →L[ℂ] H} {ρ : TraceClassOp H}
   rw [mass_eq_sub, trace_of_isDensityOperator hρ]
   simp
 
-/-- **Moving a two-sided compression across the trace pairing**: `tr (Q ρ Q B) = tr (ρ Q B Q)`.
-
-A general fact about the trace; its natural home is `MathematicalPhysics/TraceClass/Trace.lean`. -/
-theorem trace_sandwich_mul (Q : H →L[ℂ] H) (ρ : TraceClassOp H) (B : H →L[ℂ] H) :
-    trace ((Q * ρ.toCLM * Q) * B) = trace (ρ.toCLM * (Q * B * Q)) := by
-  have hQρ : IsTraceClass (Q * ρ.toCLM) := ρ.isTraceClass.mul_left Q
-  calc trace ((Q * ρ.toCLM * Q) * B) = trace ((Q * ρ.toCLM) * (Q * B)) := by
-        rw [mul_assoc, mul_assoc]
-    _ = trace ((Q * B) * (Q * ρ.toCLM)) := trace_mul_comm hQρ _
-    _ = trace ((Q * B * Q) * ρ.toCLM) := by rw [mul_assoc (Q * B) Q, mul_assoc]
-    _ = trace (ρ.toCLM * (Q * B * Q)) := (trace_mul_comm ρ.isTraceClass _).symm
-
 /-- `Re tr (ρ (r • B)) = r Re tr (ρ B)` for a real scalar. -/
 theorem re_trace_mul_real_smul (ρ : TraceClassOp H) (r : ℝ) (B : H →L[ℂ] H) :
     (trace (ρ.toCLM * (r • B))).re = r * (trace (ρ.toCLM * B)).re := by
@@ -513,7 +501,7 @@ theorem mass_apply_le_minorisation (b : HilbertBasis κ ℂ H) (hP : IsStarProje
     rwa [hQstar] at h
   -- (a) the trace of `σ` is the mass
   have htrσ : (trace σ.toCLM).re = mass P ρ := by
-    have h2 := trace_sandwich_mul ((1 : H →L[ℂ] H) - P) ρ 1
+    have h2 := trace_sandwich_mul ρ.isTraceClass ((1 : H →L[ℂ] H) - P) 1
     simp only [mul_one] at h2
     rw [hQidem] at h2
     rw [hσCLM, h2]
@@ -527,10 +515,10 @@ theorem mass_apply_le_minorisation (b : HilbertBasis κ ℂ H) (hP : IsStarProje
       calc ((1 : H →L[ℂ] H) - P) * ((1 - P) * B * (1 - P)) * (1 - P)
           = ((1 - P) * (1 - P)) * B * ((1 - P) * (1 - P)) := by simp only [mul_assoc]
         _ = (1 - P) * B * (1 - P) := by rw [hQidem]
-    rw [hσCLM, trace_sandwich_mul, trace_sandwich_mul, hid]
+    rw [hσCLM, trace_sandwich_mul ρ.isTraceClass, trace_sandwich_mul ρ.isTraceClass, hid]
   -- (c) the defect only sees the compression
   have hρY : trace (σ.toCLM * S.defect P t₀) = trace (ρ.toCLM * S.defect P t₀) := by
-    rw [hσCLM, trace_sandwich_mul, compress_defect b hP habs ht₀]
+    rw [hσCLM, trace_sandwich_mul ρ.isTraceClass, compress_defect b hP habs ht₀]
   -- (d) the functional-calculus minorisation, tested against `σ`
   have hmin : δ * ((trace σ.toCLM).re
         - (trace (σ.toCLM * cfc (cutoff δ) (S.defect P t₀))).re)
@@ -686,7 +674,7 @@ theorem norm_sandwich_self {Q : H →L[ℂ] H} (hQ : IsStarProjection Q) {ρ : T
   have h1 : trace ((sandwich Q Q ρ).toCLM) = ((‖sandwich Q Q ρ‖ : ℝ) : ℂ) :=
     trace_eq_norm_of_nonneg hpos
   have h2 : trace ((sandwich Q Q ρ).toCLM) = trace (ρ.toCLM * Q) := by
-    have h3 := trace_sandwich_mul Q ρ 1
+    have h3 := trace_sandwich_mul ρ.isTraceClass Q 1
     simp only [mul_one] at h3
     rw [hQ.isIdempotentElem] at h3
     exact h3

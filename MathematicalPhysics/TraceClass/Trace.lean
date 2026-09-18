@@ -586,3 +586,13 @@ theorem trace_sub' {S T : H →L[ℂ] H} (hS : IsTraceClass S) (hT : IsTraceClas
   have h : S - T = S + (-1 : ℂ) • T := by module
   rw [h, trace_add hS hsmul, trace_smul]
   ring
+
+/-- **Moving a two-sided compression across the trace pairing**: `tr (Q ρ Q B) = tr (ρ Q B Q)`. -/
+theorem trace_sandwich_mul {T : H →L[ℂ] H} (hT : IsTraceClass T) (Q B : H →L[ℂ] H) :
+    trace ((Q * T * Q) * B) = trace (T * (Q * B * Q)) := by
+  have hQρ : IsTraceClass (Q * T) := hT.mul_left Q
+  calc trace ((Q * T * Q) * B) = trace ((Q * T) * (Q * B)) := by
+        rw [mul_assoc, mul_assoc]
+    _ = trace ((Q * B) * (Q * T)) := trace_mul_comm hQρ _
+    _ = trace ((Q * B * Q) * T) := by rw [mul_assoc (Q * B) Q, mul_assoc]
+    _ = trace (T * (Q * B * Q)) := (trace_mul_comm hT _).symm
