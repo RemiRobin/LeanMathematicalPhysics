@@ -10,6 +10,7 @@ import MathematicalPhysics.OperatorSemigroup.Yosida
 import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
+import MathematicalPhysics.OperatorSemigroup.Uniqueness
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.Duhamel
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
@@ -51,6 +52,7 @@ import MathematicalPhysics.Bosonic.Jordan
 import MathematicalPhysics.Bosonic.RelativeBound
 import MathematicalPhysics.Bosonic.DriftSemigroup
 import MathematicalPhysics.Bosonic.SobolevResolvent
+import MathematicalPhysics.Bosonic.SobolevCompat
 import MathematicalPhysics.Bosonic.SobolevSemigroup
 import MathematicalPhysics.Bosonic.PositiveCore
 import MathematicalPhysics.Bosonic.SharpResolvent
