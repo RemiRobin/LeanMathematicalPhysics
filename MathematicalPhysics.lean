@@ -11,6 +11,7 @@ import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
 import MathematicalPhysics.OperatorSemigroup.Trotter
+import MathematicalPhysics.OperatorSemigroup.Duhamel
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
 import MathematicalPhysics.OperatorSemigroup.Approximation
 import MathematicalPhysics.OperatorSemigroup.Core
