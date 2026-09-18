@@ -8,6 +8,8 @@ import MathematicalPhysics.QuantumSemigroup.Contraction
 import MathematicalPhysics.TraceClass.Duality
 import MathematicalPhysics.TraceClass.Approx
 import MathematicalPhysics.TraceClass.Jordan
+import MathematicalPhysics.Analysis.CompactOperator
+import MathematicalPhysics.Analysis.Cutoff
 
 /-!
 # Convergence of a quantum Markov semigroup to an absorbing subspace
@@ -29,6 +31,14 @@ projection `Π` onto a closed subspace `H_L`, and three hypotheses.
   on `ker Π`.
 * **Energy**: a compact operator `C` and a functional `eV` on a set `D` of positive states,
   satisfying a *tightness* estimate and a *Foster–Lyapunov* drift condition.
+
+## What is elsewhere
+
+The two analytic ingredients are general and live in `MathematicalPhysics/Analysis/`:
+`tendsto_opNorm_comp_of_isCompactOperator` (`Analysis/CompactOperator.lean`) — strong
+convergence to `0` composed with a compact operator is norm convergence — and the cut-off
+`f_δ` with its continuous functional calculus (`Analysis/Cutoff.lean`).  The Cauchy–Schwarz
+estimate `TraceClassOp.traceNorm_mul_le_sqrt` is in `TraceClass/Approx.lean`.
 
 ## Main results
 
@@ -68,221 +78,6 @@ namespace Absorbing
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 variable {κ : Type*}
-
-/-!
-### A compact operator turns strong convergence into norm convergence
-
-If `‖A i‖ ≤ 1`, `A i u → 0` for every `u` in a closed set `E` containing the range of a
-compact operator `C`, then `‖A i ∘L C‖ → 0`.  The proof is the usual finite `ε`-net of
-`C '' closedBall 0 1`, whose centres may be chosen inside the (closed) set `E`.
--/
-
-omit [CompleteSpace H] in
-/-- **Strong convergence to `0`, composed with a compact operator, is norm convergence.**
-
-This is a general fact about compact operators on a Banach space; its natural home is a
-Mathlib file about `IsCompactOperator`. -/
-theorem tendsto_opNorm_comp_of_isCompactOperator {ι : Type*} {l : Filter ι}
-    {A : ι → H →L[ℂ] H} {C : H →L[ℂ] H} {E : Set H} (hEclosed : IsClosed E)
-    (hCE : ∀ u : H, C u ∈ E) (hC : IsCompactOperator C) (hbd : ∀ᶠ i in l, ‖A i‖ ≤ 1)
-    (hstrong : ∀ u ∈ E, Tendsto (fun i => A i u) l (𝓝 0)) :
-    Tendsto (fun i => ‖A i ∘L C‖) l (𝓝 0) := by
-  have hKcpt : IsCompact (closure (⇑C '' Metric.closedBall 0 1)) :=
-    hC.isCompact_closure_image_closedBall 1
-  set K := closure (⇑C '' Metric.closedBall 0 1) with hK
-  have hKE : K ⊆ E := by
-    refine hEclosed.closure_subset_iff.mpr ?_
-    rintro _ ⟨u, -, rfl⟩
-    exact hCE u
-  rw [NormedAddGroup.tendsto_nhds_zero]
-  intro ε hε
-  set η := ε / 3 with hη
-  have hη0 : 0 < η := by positivity
-  -- a finite `η`-net of `K` with centres in `K`
-  obtain ⟨t, htK, htfin, htcover⟩ :
-      ∃ t ⊆ K, t.Finite ∧ K ⊆ ⋃ y ∈ t, Metric.ball y η :=
-    hKcpt.elim_finite_subcover_image (b := K) (c := fun y => Metric.ball y η)
-      (fun _ _ => Metric.isOpen_ball) (fun x hx => Set.mem_biUnion hx (Metric.mem_ball_self hη0))
-  have hev : ∀ᶠ i in l, ∀ y ∈ t, ‖A i y‖ < η := by
-    refine (htfin.eventually_all).2 fun y hy => ?_
-    have h := hstrong y (hKE (htK hy))
-    rw [NormedAddGroup.tendsto_nhds_zero] at h
-    exact h η hη0
-  filter_upwards [hev, hbd] with i hi hbdi
-  have key : ∀ x : H, ‖A i (C x)‖ ≤ (2 * η) * ‖x‖ := by
-    intro x
-    rcases eq_or_ne x 0 with rfl | hx
-    · simp
-    have hx0 : (0 : ℝ) < ‖x‖ := norm_pos_iff.mpr hx
-    obtain ⟨x', hnx', hxx⟩ : ∃ x' : H, ‖x'‖ = 1 ∧ x = (‖x‖ : ℂ) • x' := by
-      refine ⟨(‖x‖⁻¹ : ℂ) • x, ?_, ?_⟩
-      · rw [norm_smul]
-        simp [inv_mul_cancel₀ hx0.ne']
-      · rw [smul_smul, ← Complex.ofReal_inv, ← Complex.ofReal_mul,
-          mul_inv_cancel₀ hx0.ne', Complex.ofReal_one, one_smul]
-    have hmem : C x' ∈ K := subset_closure ⟨x', by simp [hnx'], rfl⟩
-    obtain ⟨y, hy, hylt⟩ : ∃ y ∈ t, C x' ∈ Metric.ball y η := by simpa using htcover hmem
-    have hdist : ‖C x' - y‖ < η := by simpa [dist_eq_norm] using hylt
-    have h1 : ‖A i (C x' - y)‖ ≤ η := by
-      refine ((A i).le_opNorm _).trans ?_
-      nlinarith [hbdi, norm_nonneg (C x' - y), norm_nonneg (A i)]
-    have h2 : ‖A i (C x')‖ ≤ 2 * η := by
-      have heq : A i (C x') = A i (C x' - y) + A i y := by rw [← map_add]; congr 1; abel
-      rw [heq]
-      have := hi y hy
-      linarith [norm_add_le (A i (C x' - y)) (A i y)]
-    calc ‖A i (C x)‖ = ‖x‖ * ‖A i (C x')‖ := by
-          conv_lhs => rw [hxx]
-          simp [norm_smul]
-      _ ≤ ‖x‖ * (2 * η) := by gcongr
-      _ = 2 * η * ‖x‖ := by ring
-  have hle : ‖A i ∘L C‖ ≤ 2 * η :=
-    ContinuousLinearMap.opNorm_le_bound _ (by positivity) key
-  rw [Real.norm_eq_abs, abs_of_nonneg (norm_nonneg _)]
-  calc ‖A i ∘L C‖ ≤ 2 * η := hle
-    _ < ε := by rw [hη]; linarith
-
-/-!
-### The cut-off function `f_δ`
--/
-
-/-- The continuous cut-off `f_δ(y) = max (0, 1 - y/δ)`, which is `1` at `0`, vanishes for
-`y ≥ δ`, and satisfies `y ≥ δ (1 - f_δ y)` and `|y f_δ y| ≤ δ` on `[0, ∞)`. -/
-noncomputable def cutoff (δ y : ℝ) : ℝ := max 0 (1 - y / δ)
-
-theorem continuous_cutoff (δ : ℝ) : Continuous (cutoff δ) := by
-  unfold cutoff; fun_prop
-
-theorem cutoff_nonneg (δ y : ℝ) : 0 ≤ cutoff δ y := le_max_left _ _
-
-theorem cutoff_le_one {δ y : ℝ} (hδ : 0 < δ) (_hy : 0 ≤ y) : cutoff δ y ≤ 1 := by
-  refine max_le zero_le_one ?_
-  have : 0 ≤ y / δ := by positivity
-  linarith
-
-theorem mul_cutoff_le {δ y : ℝ} (hδ : 0 < δ) (hy : 0 ≤ y) : y * cutoff δ y ≤ δ := by
-  unfold cutoff
-  rcases le_or_gt (1 - y / δ) 0 with h | h
-  · rw [max_eq_left h]; simpa using hδ.le
-  · rw [max_eq_right h.le]
-    have hyδ : y ≤ δ := by
-      by_contra hc
-      rw [not_le] at hc
-      have : 1 < y / δ := (one_lt_div hδ).mpr hc
-      linarith
-    nlinarith [mul_nonneg hy hy, div_nonneg hy hδ.le]
-
-theorem delta_mul_one_sub_cutoff_le {δ y : ℝ} (hδ : 0 < δ) (_hy : 0 ≤ y) :
-    δ * (1 - cutoff δ y) ≤ y := by
-  unfold cutoff
-  rcases le_or_gt (1 - y / δ) 0 with h | h
-  · rw [max_eq_left h]
-    have h1 : (1 : ℝ) ≤ y / δ := by linarith
-    rw [le_div_iff₀ hδ, one_mul] at h1
-    simpa using h1
-  · rw [max_eq_right h.le]
-    have heq : δ * (1 - (1 - y / δ)) = y := by field_simp; ring
-    exact le_of_eq heq
-
-/-! ### The cut-off applied to a positive operator -/
-
-section CutoffOp
-
-variable {Y : H →L[ℂ] H}
-
-theorem cfc_cutoff_nonneg (Y : H →L[ℂ] H) (δ : ℝ) : 0 ≤ cfc (cutoff δ) Y :=
-  cfc_nonneg fun x _ => cutoff_nonneg δ x
-
-theorem cfc_cutoff_le_one {Y : H →L[ℂ] H} (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
-    cfc (cutoff δ) Y ≤ 1 :=
-  cfc_le_one _ _ fun _ hx => cutoff_le_one hδ (spectrum_nonneg_of_nonneg hY hx)
-
-theorem norm_cfc_cutoff_le_one (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
-    ‖cfc (cutoff δ) Y‖ ≤ 1 :=
-  norm_cfc_le zero_le_one fun x hx => by
-    rw [Real.norm_eq_abs, abs_of_nonneg (cutoff_nonneg δ x)]
-    exact cutoff_le_one hδ (spectrum_nonneg_of_nonneg hY hx)
-
-/-- **The minorisation `Y ≥ δ (1 - f_δ(Y))`.** -/
-theorem smul_one_sub_cfc_cutoff_le (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
-    δ • (1 - cfc (cutoff δ) Y) ≤ Y := by
-  have hsa : IsSelfAdjoint Y := hY.isSelfAdjoint
-  have e1 : cfc (fun y : ℝ => (1 : ℝ) - cutoff δ y) Y = 1 - cfc (cutoff δ) Y := by
-    rw [cfc_sub (fun _ : ℝ => (1 : ℝ)) (cutoff δ) Y continuousOn_const
-      (continuous_cutoff δ).continuousOn, cfc_const_one ℝ Y]
-  have h2 : cfc (fun y : ℝ => δ * (1 - cutoff δ y)) Y = δ • (1 - cfc (cutoff δ) Y) := by
-    rw [cfc_const_mul δ (fun y : ℝ => (1 : ℝ) - cutoff δ y) Y
-      (continuous_const.sub (continuous_cutoff δ)).continuousOn, e1]
-  rw [← h2]
-  conv_rhs => rw [← cfc_id ℝ Y]
-  exact cfc_mono (fun x hx => delta_mul_one_sub_cutoff_le hδ (spectrum_nonneg_of_nonneg hY hx))
-    (continuous_const.mul (continuous_const.sub (continuous_cutoff δ))).continuousOn
-
-/-- `‖f_δ(Y) Y‖ ≤ δ`: the cut-off kills the part of the spectrum where `Y` is large, and on
-the part where it survives `Y` itself is at most `δ`. -/
-theorem norm_cfc_cutoff_mul_le (hY : 0 ≤ Y) {δ : ℝ} (hδ : 0 < δ) :
-    ‖cfc (cutoff δ) Y * Y‖ ≤ δ := by
-  have hsa : IsSelfAdjoint Y := hY.isSelfAdjoint
-  have h : cfc (fun y : ℝ => cutoff δ y * y) Y = cfc (cutoff δ) Y * Y := by
-    rw [cfc_mul (cutoff δ) (fun y : ℝ => y) Y (continuous_cutoff δ).continuousOn
-      continuousOn_id, cfc_id' ℝ Y]
-  rw [← h]
-  refine norm_cfc_le hδ.le fun x hx => ?_
-  have hx0 : 0 ≤ x := spectrum_nonneg_of_nonneg hY hx
-  rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (cutoff_nonneg δ x) hx0), mul_comm]
-  exact mul_cutoff_le hδ hx0
-
-/-- **`f_δ(Y) u → 0` as `δ → 0⁺`, for every `u` orthogonal to `ker Y`.**
-
-On the range of `Y` this is `norm_cfc_cutoff_mul_le`; the general case follows by density
-(`ContinuousLinearMap.orthogonal_ker`) and `‖f_δ(Y)‖ ≤ 1`. -/
-theorem tendsto_cfc_cutoff_apply (hY : 0 ≤ Y) {u : H}
-    (hu : u ∈ (LinearMap.ker (Y : H →ₗ[ℂ] H))ᗮ) :
-    Tendsto (fun δ : ℝ => cfc (cutoff δ) Y u) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
-  have hsa : IsSelfAdjoint Y := hY.isSelfAdjoint
-  have hadj : ContinuousLinearMap.adjoint Y = Y := by
-    rw [← ContinuousLinearMap.star_eq_adjoint]; exact hsa
-  have hcl : u ∈ closure ((LinearMap.range (Y : H →ₗ[ℂ] H) : Submodule ℂ H) : Set H) := by
-    have := ContinuousLinearMap.orthogonal_ker Y
-    rw [hadj] at this
-    rw [this] at hu
-    have : ((LinearMap.range (Y : H →ₗ[ℂ] H)).topologicalClosure : Set H)
-        = closure ((LinearMap.range (Y : H →ₗ[ℂ] H) : Submodule ℂ H) : Set H) := rfl
-    rw [← this]
-    exact hu
-  rw [NormedAddGroup.tendsto_nhds_zero]
-  intro ε hε
-  obtain ⟨w, hw, hwd⟩ := Metric.mem_closure_iff.mp hcl (ε / 2) (by positivity)
-  obtain ⟨v, rfl⟩ : ∃ v, Y v = w := hw
-  have hvd : ‖u - Y v‖ < ε / 2 := by rw [← dist_eq_norm]; exact hwd
-  have hv : Tendsto (fun δ : ℝ => δ * ‖v‖) (𝓝[>] (0 : ℝ)) (𝓝 0) := by
-    have h0 : Tendsto (fun δ : ℝ => δ * ‖v‖) (𝓝 (0 : ℝ)) (𝓝 (0 * ‖v‖)) :=
-      (continuous_id.mul continuous_const).tendsto 0
-    rw [zero_mul] at h0
-    exact h0.mono_left nhdsWithin_le_nhds
-  filter_upwards [Metric.tendsto_nhds.mp hv (ε / 2) (by positivity), self_mem_nhdsWithin]
-    with δ hδsmall hδpos
-  have hδ : 0 < δ := hδpos
-  have hsplit : cfc (cutoff δ) Y u
-      = cfc (cutoff δ) Y (u - Y v) + (cfc (cutoff δ) Y * Y) v := by
-    simp
-  have h1 : ‖cfc (cutoff δ) Y (u - Y v)‖ ≤ ‖u - Y v‖ := by
-    refine ((cfc (cutoff δ) Y).le_opNorm _).trans ?_
-    nlinarith [norm_cfc_cutoff_le_one hY hδ, norm_nonneg (u - Y v),
-      norm_nonneg (cfc (cutoff δ) Y)]
-  have h2 : ‖(cfc (cutoff δ) Y * Y) v‖ ≤ δ * ‖v‖ := by
-    refine ((cfc (cutoff δ) Y * Y).le_opNorm _).trans ?_
-    exact mul_le_mul_of_nonneg_right (norm_cfc_cutoff_mul_le hY hδ) (norm_nonneg _)
-  have hd : δ * ‖v‖ < ε / 2 := by
-    have := hδsmall
-    rw [Real.dist_eq, sub_zero, abs_of_nonneg (by positivity)] at this
-    exact this
-  rw [hsplit]
-  calc ‖cfc (cutoff δ) Y (u - Y v) + (cfc (cutoff δ) Y * Y) v‖
-      ≤ ‖cfc (cutoff δ) Y (u - Y v)‖ + ‖(cfc (cutoff δ) Y * Y) v‖ := norm_add_le _ _
-    _ < ε := by linarith
-
-end CutoffOp
 
 /-!
 ### Positive operators, projections, and compressions
@@ -385,6 +180,15 @@ theorem le_of_compress_eq {A P Q : H →L[ℂ] H} (hA0 : 0 ≤ A) (hA1 : A ≤ 1
   calc (0 : H →L[ℂ] H) ≤ star (1 - Q) * A * (1 - Q) := star_left_conjugate_nonneg hA0 _
     _ = (1 - Q) * A * (1 - Q) := by rw [hstar]
 
+/-! ### Order facts -/
+
+/-- **Monotonicity of the quadratic form** of a bounded operator. -/
+theorem re_inner_mono {A B : H →L[ℂ] H} (h : A ≤ B) (x : H) :
+    RCLike.re (inner ℂ x (A x) : ℂ) ≤ RCLike.re (inner ℂ x (B x) : ℂ) := by
+  have h0 := re_inner_nonneg_of_nonneg (sub_nonneg.mpr h) x
+  rw [sub_apply, inner_sub_right, map_sub] at h0
+  linarith
+
 end Absorbing
 
 /-!
@@ -429,41 +233,11 @@ theorem mass_of_isDensityOperator {P : H →L[ℂ] H} {ρ : TraceClassOp H}
   rw [mass_eq_sub, trace_of_isDensityOperator hρ]
   simp
 
-/-- **Moving a two-sided compression across the trace pairing**: `tr (Q ρ Q B) = tr (ρ Q B Q)`.
-
-A general fact about the trace; its natural home is `MathematicalPhysics/TraceClass/Trace.lean`. -/
-theorem trace_sandwich_mul (Q : H →L[ℂ] H) (ρ : TraceClassOp H) (B : H →L[ℂ] H) :
-    trace ((Q * ρ.toCLM * Q) * B) = trace (ρ.toCLM * (Q * B * Q)) := by
-  have hQρ : IsTraceClass (Q * ρ.toCLM) := ρ.isTraceClass.mul_left Q
-  calc trace ((Q * ρ.toCLM * Q) * B) = trace ((Q * ρ.toCLM) * (Q * B)) := by
-        rw [mul_assoc, mul_assoc]
-    _ = trace ((Q * B) * (Q * ρ.toCLM)) := trace_mul_comm hQρ _
-    _ = trace ((Q * B * Q) * ρ.toCLM) := by rw [mul_assoc (Q * B) Q, mul_assoc]
-    _ = trace (ρ.toCLM * (Q * B * Q)) := (trace_mul_comm ρ.isTraceClass _).symm
-
 /-- `Re tr (ρ (r • B)) = r Re tr (ρ B)` for a real scalar. -/
 theorem re_trace_mul_real_smul (ρ : TraceClassOp H) (r : ℝ) (B : H →L[ℂ] H) :
     (trace (ρ.toCLM * (r • B))).re = r * (trace (ρ.toCLM * B)).re := by
   rw [RCLike.real_smul_eq_coe_smul (K := ℂ) r B, mul_smul_comm, trace_smul]
   simp
-
-/-! #### The dual (Heisenberg) map of a positive, trace-preserving map -/
-
-theorem dualMap_one_of_isTracePreserving (b : HilbertBasis κ ℂ H)
-    {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H} (htr : IsTracePreserving Ψ) :
-    dualMap Ψ 1 = 1 := by
-  refine pairing_injective ?_
-  rw [pairing_dualMap b]
-  ext ρ
-  simp [htr ρ]
-
-theorem dualMap_mono (b : HilbertBasis κ ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
-    (hpos : IsPositivityPreserving Ψ) {V W : H →L[ℂ] H} (h : V ≤ W) :
-    dualMap Ψ V ≤ dualMap Ψ W := by
-  have hsplit : dualMap Ψ W = dualMap Ψ (W - V) + dualMap Ψ V := by
-    rw [← dualMap_add b, sub_add_cancel]
-  rw [← sub_nonneg, hsplit, add_sub_cancel_right]
-  exact dualMap_nonneg b hpos (sub_nonneg.mpr h)
 
 end TraceClassOp
 
@@ -735,7 +509,7 @@ theorem mass_apply_le_minorisation (b : HilbertBasis κ ℂ H) (hP : IsStarProje
     rwa [hQstar] at h
   -- (a) the trace of `σ` is the mass
   have htrσ : (trace σ.toCLM).re = mass P ρ := by
-    have h2 := trace_sandwich_mul ((1 : H →L[ℂ] H) - P) ρ 1
+    have h2 := trace_sandwich_mul ρ.isTraceClass ((1 : H →L[ℂ] H) - P) 1
     simp only [mul_one] at h2
     rw [hQidem] at h2
     rw [hσCLM, h2]
@@ -749,10 +523,10 @@ theorem mass_apply_le_minorisation (b : HilbertBasis κ ℂ H) (hP : IsStarProje
       calc ((1 : H →L[ℂ] H) - P) * ((1 - P) * B * (1 - P)) * (1 - P)
           = ((1 - P) * (1 - P)) * B * ((1 - P) * (1 - P)) := by simp only [mul_assoc]
         _ = (1 - P) * B * (1 - P) := by rw [hQidem]
-    rw [hσCLM, trace_sandwich_mul, trace_sandwich_mul, hid]
+    rw [hσCLM, trace_sandwich_mul ρ.isTraceClass, trace_sandwich_mul ρ.isTraceClass, hid]
   -- (c) the defect only sees the compression
   have hρY : trace (σ.toCLM * S.defect P t₀) = trace (ρ.toCLM * S.defect P t₀) := by
-    rw [hσCLM, trace_sandwich_mul, compress_defect b hP habs ht₀]
+    rw [hσCLM, trace_sandwich_mul ρ.isTraceClass, compress_defect b hP habs ht₀]
   -- (d) the functional-calculus minorisation, tested against `σ`
   have hmin : δ * ((trace σ.toCLM).re
         - (trace (σ.toCLM * cfc (cutoff δ) (S.defect P t₀))).re)
@@ -894,110 +668,6 @@ theorem harris_contraction (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
 
 end QuantumMarkovSemigroup
 
-/-!
-### A Cauchy–Schwarz estimate for the trace norm
-
-`‖A B‖₁ ≤ ‖A⋆‖₂ ‖B‖₂`, in the form needed for `‖Π ρ (1-Π)‖₁ ≤ √(mass ρ)`.
--/
-
-namespace TraceClassOp
-
-variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
-variable {κ : Type*}
-
-/-- `‖T‖₁ = ofReal ‖T‖` for a trace-class operator.  Natural home:
-`MathematicalPhysics/TraceClass/Banach.lean`. -/
-theorem traceNorm_eq_ofReal_norm (T : TraceClassOp H) :
-    traceNorm T.toCLM = ENNReal.ofReal ‖T‖ := by
-  rw [norm_def, ENNReal.ofReal_toReal T.isTraceClass]
-
-/-- `‖√ρ X‖₂² = tr (X⋆ ρ X)`.  Natural home: `MathematicalPhysics/TraceClass/Trace.lean`. -/
-theorem hsNormSq_sqrt_mul {ρ : H →L[ℂ] H} (hρ : 0 ≤ ρ) (X : H →L[ℂ] H) :
-    hsNormSq (CFC.sqrt ρ * X) = posTrace (star X * ρ * X) := by
-  obtain ⟨w, bb, -⟩ := exists_hilbertBasis ℂ H
-  have hpos : (0 : H →L[ℂ] H) ≤ star X * ρ * X := star_left_conjugate_nonneg hρ X
-  rw [hsNormSq_eq _ bb, posTrace_eq_tsum_re_inner hpos bb, hsSum]
-  refine tsum_congr fun i => ?_
-  have hinner : (inner ℂ (bb i) ((star X * ρ * X) (bb i)) : ℂ)
-      = inner ℂ (X (bb i)) (ρ (X (bb i))) := by
-    have h1 : (star X * ρ * X) (bb i) = star X (ρ (X (bb i))) := rfl
-    rw [h1, ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_right]
-  rw [hinner, re_inner_eq_norm_sq_sqrt hρ (X (bb i))]
-  have h2 : (CFC.sqrt ρ * X) (bb i) = CFC.sqrt ρ (X (bb i)) := rfl
-  have h3 : ((‖CFC.sqrt ρ (X (bb i))‖₊ : ℝ≥0∞)) = ENNReal.ofReal ‖CFC.sqrt ρ (X (bb i))‖ := by
-    rw [← ENNReal.ofReal_coe_nnreal (p := ‖CFC.sqrt ρ (X (bb i))‖₊), coe_nnnorm]
-  rw [h2, h3, ← ENNReal.ofReal_pow (norm_nonneg _)]
-
-/-- **Cauchy–Schwarz for the trace norm.**  If `‖A⋆‖₂² ≤ α` and `‖B‖₂² ≤ β` then
-`‖A B‖₁ ≤ √α √β`.  Proved from `two_mul_traceNorm_mul_le` with the weights
-`t = √(β+ε)/√(α+ε)`, `s = 1/t`, letting `ε → 0⁺`. -/
-theorem traceNorm_mul_le_sqrt {A B : H →L[ℂ] H} {α β : ℝ} (hα : 0 ≤ α) (hβ : 0 ≤ β)
-    (hA : hsNormSq (star A) ≤ ENNReal.ofReal α) (hB : hsNormSq B ≤ ENNReal.ofReal β) :
-    traceNorm (A * B) ≤ ENNReal.ofReal (Real.sqrt α * Real.sqrt β) := by
-  have hstep : ∀ ε : ℝ, 0 < ε →
-      traceNorm (A * B) ≤ ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
-    intro ε hε
-    have hα' : (0 : ℝ) < α + ε := by linarith
-    have hβ' : (0 : ℝ) < β + ε := by linarith
-    have hsa : 0 < Real.sqrt (α + ε) := Real.sqrt_pos.mpr hα'
-    have hsb : 0 < Real.sqrt (β + ε) := Real.sqrt_pos.mpr hβ'
-    have hsa2 : Real.sqrt (α + ε) * Real.sqrt (α + ε) = α + ε := Real.mul_self_sqrt hα'.le
-    have hsb2 : Real.sqrt (β + ε) * Real.sqrt (β + ε) = β + ε := Real.mul_self_sqrt hβ'.le
-    set tr : ℝ := Real.sqrt (β + ε) / Real.sqrt (α + ε) with htr
-    set sr : ℝ := Real.sqrt (α + ε) / Real.sqrt (β + ε) with hsr
-    have htr0 : 0 < tr := by rw [htr]; positivity
-    have hsr0 : 0 < sr := by rw [hsr]; positivity
-    have htrsr : tr * sr = 1 := by rw [htr, hsr]; field_simp
-    have harith : tr * (α + ε) + sr * (β + ε)
-        = 2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
-      have e1 : tr * (α + ε) = Real.sqrt (β + ε) * Real.sqrt (α + ε) := by
-        rw [htr, div_mul_eq_mul_div, mul_div_assoc, Real.div_sqrt]
-      have e2 : sr * (β + ε) = Real.sqrt (α + ε) * Real.sqrt (β + ε) := by
-        rw [hsr, div_mul_eq_mul_div, mul_div_assoc, Real.div_sqrt]
-      rw [e1, e2]; ring
-    set t : ℝ≥0 := tr.toNNReal with ht
-    set s : ℝ≥0 := sr.toNNReal with hs
-    have hts : t * s = 1 := by
-      rw [ht, hs, ← Real.toNNReal_mul htr0.le, htrsr, Real.toNNReal_one]
-    have hmain := two_mul_traceNorm_mul_le A B hts
-    have hcoeT : (t : ℝ≥0∞) = ENNReal.ofReal tr := rfl
-    have hcoeS : (s : ℝ≥0∞) = ENNReal.ofReal sr := rfl
-    have hub : (t : ℝ≥0∞) * hsNormSq (star A) + (s : ℝ≥0∞) * hsNormSq B
-        ≤ ENNReal.ofReal (2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε))) := by
-      have h1 : (t : ℝ≥0∞) * hsNormSq (star A) ≤ ENNReal.ofReal (tr * (α + ε)) := by
-        rw [ENNReal.ofReal_mul htr0.le, hcoeT]
-        gcongr
-        exact hA.trans (ENNReal.ofReal_le_ofReal (by linarith))
-      have h2 : (s : ℝ≥0∞) * hsNormSq B ≤ ENNReal.ofReal (sr * (β + ε)) := by
-        rw [ENNReal.ofReal_mul hsr0.le, hcoeS]
-        gcongr
-        exact hB.trans (ENNReal.ofReal_le_ofReal (by linarith))
-      refine le_trans (add_le_add h1 h2) ?_
-      rw [← ENNReal.ofReal_add (by positivity) (by positivity), harith]
-    have h2eq : ENNReal.ofReal (2 * (Real.sqrt (α + ε) * Real.sqrt (β + ε)))
-        = 2 * ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
-      rw [ENNReal.ofReal_mul (by norm_num : (0:ℝ) ≤ 2)]
-      norm_num
-    have hfinal : 2 * traceNorm (A * B)
-        ≤ 2 * ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)) := by
-      rw [← h2eq]
-      exact hmain.trans hub
-    exact (ENNReal.mul_le_mul_iff_right (by norm_num) (by norm_num)).mp hfinal
-  have hcont : Continuous
-      (fun ε : ℝ => ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε))) :=
-    ENNReal.continuous_ofReal.comp
-      (((Real.continuous_sqrt.comp (continuous_const.add continuous_id)).mul
-        (Real.continuous_sqrt.comp (continuous_const.add continuous_id))))
-  have hlim : Tendsto (fun ε : ℝ => ENNReal.ofReal (Real.sqrt (α + ε) * Real.sqrt (β + ε)))
-      (𝓝[>] (0 : ℝ)) (𝓝 (ENNReal.ofReal (Real.sqrt α * Real.sqrt β))) := by
-    have := (hcont.tendsto (0 : ℝ)).mono_left (nhdsWithin_le_nhds (s := Set.Ioi (0 : ℝ)))
-    simpa using this
-  refine ge_of_tendsto hlim ?_
-  filter_upwards [self_mem_nhdsWithin] with ε hε
-  exact hstep ε hε
-
-end TraceClassOp
-
 namespace TraceClassOp
 
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
@@ -1012,7 +682,7 @@ theorem norm_sandwich_self {Q : H →L[ℂ] H} (hQ : IsStarProjection Q) {ρ : T
   have h1 : trace ((sandwich Q Q ρ).toCLM) = ((‖sandwich Q Q ρ‖ : ℝ) : ℂ) :=
     trace_eq_norm_of_nonneg hpos
   have h2 : trace ((sandwich Q Q ρ).toCLM) = trace (ρ.toCLM * Q) := by
-    have h3 := trace_sandwich_mul Q ρ 1
+    have h3 := trace_sandwich_mul ρ.isTraceClass Q 1
     simp only [mul_one] at h3
     rw [hQ.isIdempotentElem] at h3
     exact h3
@@ -1129,6 +799,56 @@ theorem le_of_re_inner_le {A B : H →L[ℂ] H} (hA : 0 ≤ A) (hB : 0 ≤ B)
   refine Complex.le_def.mpr ⟨?_, ?_⟩
   · simpa using sub_nonneg.mpr (h v)
   · simp
+
+/-- **`|v⟩⟨v| ≤ ‖v‖² Π` for a vector of the range of a star projection `Π`.** -/
+theorem rankOne_le_smul_proj {P : H →L[ℂ] H} (hP : IsStarProjection P) {v : H} (hv : P v = v) :
+    (rankOne v v : H →L[ℂ] H) ≤ (‖v‖ ^ 2 : ℝ) • P := by
+  have hPsa : ∀ x y : H, (inner ℂ (P x) y : ℂ) = inner ℂ x (P y) := by
+    intro x y
+    rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+      hP.isSelfAdjoint.star_eq]
+  have hPP : ∀ x : H, P (P x) = P x := by
+    intro x
+    change (P * P) x = P x
+    rw [hP.isIdempotentElem.eq]
+  have hPsq : ∀ x : H, (inner ℂ x (P x) : ℂ) = inner ℂ (P x) (P x) := by
+    intro x
+    rw [hPsa x (P x), hPP x]
+  have hreP : ∀ x : H, RCLike.re (inner ℂ x (P x) : ℂ) = ‖P x‖ ^ 2 := by
+    intro x
+    rw [hPsq x]
+    exact inner_self_eq_norm_sq (𝕜 := ℂ) (P x)
+  have himP : ∀ x : H, RCLike.im (inner ℂ x (P x) : ℂ) = 0 := by
+    intro x
+    rw [hPsq x]
+    exact inner_self_im (𝕜 := ℂ) (P x)
+  have hreS : ∀ x : H, RCLike.re (inner ℂ x (((‖v‖ ^ 2 : ℝ) • P) x) : ℂ)
+      = ‖v‖ ^ 2 * ‖P x‖ ^ 2 := by
+    intro x
+    rw [RCLike.real_smul_eq_coe_smul (K := ℂ) ((‖v‖ : ℝ) ^ 2) P,
+      smul_apply, inner_smul_right, RCLike.re_ofReal_mul, hreP x]
+  have himS : ∀ x : H, RCLike.im (inner ℂ x (((‖v‖ ^ 2 : ℝ) • P) x) : ℂ) = 0 := by
+    intro x
+    rw [RCLike.real_smul_eq_coe_smul (K := ℂ) ((‖v‖ : ℝ) ^ 2) P,
+      smul_apply, inner_smul_right, RCLike.im_ofReal_mul, himP x, mul_zero]
+  have hnn : (0 : H →L[ℂ] H) ≤ (‖v‖ ^ 2 : ℝ) • P := by
+    refine nonneg_of_forall_inner_nonneg fun x => ?_
+    refine RCLike.nonneg_iff.mpr ⟨?_, himS x⟩
+    rw [hreS x]
+    positivity
+  refine le_of_re_inner_le (rankOne_self_nonneg v) hnn fun x => ?_
+  rw [hreS x]
+  have hl : RCLike.re (inner ℂ x (rankOne v v x) : ℂ) = ‖(inner ℂ v x : ℂ)‖ ^ 2 := by
+    have he : (inner ℂ x (rankOne v v x) : ℂ)
+        = (inner ℂ v x : ℂ) * (starRingEnd ℂ) (inner ℂ v x) := by
+      rw [rankOne_apply, inner_smul_right, inner_conj_symm]
+    rw [he, RCLike.mul_conj, ← RCLike.ofReal_pow, RCLike.ofReal_re]
+  rw [hl]
+  have hvx : (inner ℂ v x : ℂ) = inner ℂ v (P x) := by rw [← hPsa v x, hv]
+  rw [hvx]
+  calc ‖(inner ℂ v (P x) : ℂ)‖ ^ 2 ≤ (‖v‖ * ‖P x‖) ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg _) (norm_inner_le_norm (𝕜 := ℂ) v (P x)) 2
+    _ = ‖v‖ ^ 2 * ‖P x‖ ^ 2 := by ring
 
 end Absorbing
 
@@ -1404,17 +1124,6 @@ open TraceClassOp Absorbing
 variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
 variable {κ : Type*}
 variable {S : QuantumMarkovSemigroup H} {P C : H →L[ℂ] H}
-
-/-- `S (n t) = (S t)ⁿ`. -/
-theorem apply_natCast_mul (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t) (n : ℕ) :
-    S ((n : ℝ) * t) = S t ^ n := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      have hcast : ((n : ℝ) + 1) * t = t + (n : ℝ) * t := by ring
-      have hnn : (0 : ℝ) ≤ (n : ℝ) * t := by positivity
-      rw [Nat.cast_succ, hcast, S.map_add ht hnn, ih, pow_succ']
-      rfl
 
 /-- **From the sampled chain to continuous time.**  The mass is nonincreasing, so the discrete
 bound at the times `n t₀` controls all times. -/

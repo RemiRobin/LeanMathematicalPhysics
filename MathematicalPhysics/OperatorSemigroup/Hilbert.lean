@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
 import MathematicalPhysics.OperatorSemigroup.Laplace
+import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
+import Mathlib.Analysis.InnerProductSpace.Calculus
 
 /-!
 # The Hilbert-space generation criterion
@@ -177,3 +179,152 @@ theorem generates_closure_of_adjoint_quasiDissipative {A : E →ₗ.[𝕜] E} {�
   exact hadj
 
 end LinearPMap
+
+/-! ### Bounded dissipative operators exponentiate to contractions -/
+
+section BoundedDissipative
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+
+/-- **A bounded dissipative operator exponentiates to a contraction.**
+
+`t ↦ ‖exp (t A) u‖²` has derivative `2 Re ⟪A exp (t A) u, exp (t A) u⟫ ≤ 0`. -/
+theorem norm_exp_smul_apply_le_of_re_inner_nonpos {A : E →L[ℂ] E}
+    (hA : ∀ u : E, (inner ℂ (A u) u).re ≤ 0) {t : ℝ} (ht : 0 ≤ t) (u : E) :
+    ‖NormedSpace.exp (t • A) u‖ ≤ ‖u‖ := by
+  set g : ℝ → E := fun s => NormedSpace.exp (s • A) u with hgdef
+  have hcomm : ∀ s : ℝ, NormedSpace.exp (s • A) * A = A * NormedSpace.exp (s • A) :=
+    fun s => (((Commute.refl A).smul_left s).exp_left).eq
+  have hg : ∀ s : ℝ, HasDerivAt g (A (g s)) s := by
+    intro s
+    have h1 : HasDerivAt (fun r : ℝ => NormedSpace.exp (r • A))
+        (NormedSpace.exp (s • A) * A) s := C0Semigroup.hasDerivAt_expOp A s
+    have h2 := ((ContinuousLinearMap.apply ℂ E u).restrictScalars ℝ).hasFDerivAt.comp_hasDerivAt
+      s h1
+    rw [hcomm s] at h2
+    exact h2
+  have hinner : ∀ s : ℝ, HasDerivAt (fun r : ℝ => (inner ℂ (g r) (g r) : ℂ))
+      ((inner ℂ (g s) (A (g s)) : ℂ) + (inner ℂ (A (g s)) (g s) : ℂ)) s :=
+    fun s => (hg s).inner ℂ (hg s)
+  have hre : ∀ s : ℝ, HasDerivAt (fun r : ℝ => ‖g r‖ ^ 2)
+      (2 * (inner ℂ (A (g s)) (g s)).re) s := by
+    intro s
+    have h := Complex.reCLM.hasFDerivAt.comp_hasDerivAt s (hinner s)
+    have hval : Complex.reCLM ((inner ℂ (g s) (A (g s)) : ℂ) + (inner ℂ (A (g s)) (g s) : ℂ))
+        = 2 * (inner ℂ (A (g s)) (g s)).re := by
+      have hc : (inner ℂ (g s) (A (g s)) : ℂ) = (starRingEnd ℂ) (inner ℂ (A (g s)) (g s)) :=
+        (inner_conj_symm _ _).symm
+      rw [hc, Complex.reCLM_apply, Complex.add_re, Complex.conj_re]
+      ring
+    rw [hval] at h
+    have hfun : (⇑Complex.reCLM ∘ fun r : ℝ => (inner ℂ (g r) (g r) : ℂ))
+        = fun r : ℝ => ‖g r‖ ^ 2 := by
+      funext r
+      exact inner_self_eq_norm_sq (𝕜 := ℂ) (g r)
+    rwa [hfun] at h
+  have hdiff : Differentiable ℝ (fun r : ℝ => ‖g r‖ ^ 2) := fun s => (hre s).differentiableAt
+  have hanti : Antitone (fun r : ℝ => ‖g r‖ ^ 2) := by
+    refine antitone_of_deriv_nonpos hdiff fun s => ?_
+    rw [(hre s).deriv]
+    have := hA (g s)
+    linarith
+  have hle := hanti ht
+  have h0 : g 0 = u := by simp [hgdef]
+  have hgt : g t = NormedSpace.exp (t • A) u := rfl
+  simp only at hle
+  rw [h0, hgt] at hle
+  nlinarith [norm_nonneg (NormedSpace.exp (t • A) u), norm_nonneg u, hle]
+
+/-- The same, as a bound on the operator norm. -/
+theorem norm_exp_smul_le_of_re_inner_nonpos {A : E →L[ℂ] E}
+    (hA : ∀ u : E, (inner ℂ (A u) u).re ≤ 0) {t : ℝ} (ht : 0 ≤ t) :
+    ‖NormedSpace.exp (t • A)‖ ≤ 1 :=
+  ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun u => by
+    simpa using norm_exp_smul_apply_le_of_re_inner_nonpos hA ht u
+
+end BoundedDissipative
+
+/-! ### A weighted Gronwall bound for a bounded generator
+
+This is the weighted, quasi-dissipative refinement of
+`norm_exp_smul_apply_le_of_re_inner_nonpos` above (`W = 1`, `ω = 0` recovers it). -/
+
+section Gronwall
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+
+/-- **`‖W e^{tA} u‖ ≤ e^{ωt/2} ‖W u‖`** for bounded `A` and `W` with
+`2 Re ⟪W A v, W v⟫ ≤ ω ‖W v‖²`.
+
+`t ↦ ‖W e^{tA} u‖²` has derivative `2 Re ⟪W A e^{tA} u, W e^{tA} u‖ ≤ ω ‖W e^{tA}u‖²`, so
+`e^{-ωt} ‖W e^{tA} u‖²` is nonincreasing. -/
+theorem norm_apply_exp_smul_le_of_two_re_inner_le {A W : E →L[ℂ] E} {ω : ℝ}
+    (hAW : ∀ v : E, 2 * (inner ℂ (W (A v)) (W v)).re ≤ ω * ‖W v‖ ^ 2)
+    {t : ℝ} (ht : 0 ≤ t) (u : E) :
+    ‖W (NormedSpace.exp (t • A) u)‖ ≤ Real.exp (ω * t / 2) * ‖W u‖ := by
+  set g : ℝ → E := fun s => NormedSpace.exp (s • A) u with hgdef
+  have hcomm : ∀ s : ℝ, NormedSpace.exp (s • A) * A = A * NormedSpace.exp (s • A) :=
+    fun s => (((Commute.refl A).smul_left s).exp_left).eq
+  have hg : ∀ s : ℝ, HasDerivAt g (A (g s)) s := by
+    intro s
+    have h1 : HasDerivAt (fun r : ℝ => NormedSpace.exp (r • A))
+        (NormedSpace.exp (s • A) * A) s := C0Semigroup.hasDerivAt_expOp A s
+    have h2 := ((ContinuousLinearMap.apply ℂ E u).restrictScalars ℝ).hasFDerivAt.comp_hasDerivAt
+      s h1
+    rw [hcomm s] at h2
+    exact h2
+  have hgW : ∀ s : ℝ, HasDerivAt (fun r : ℝ => W (g r)) (W (A (g s))) s := fun s =>
+    (W.restrictScalars ℝ).hasFDerivAt.comp_hasDerivAt s (hg s)
+  have hre : ∀ s : ℝ, HasDerivAt (fun r : ℝ => ‖W (g r)‖ ^ 2)
+      (2 * (inner ℂ (W (A (g s))) (W (g s))).re) s := by
+    intro s
+    have hinner : HasDerivAt (fun r : ℝ => (inner ℂ (W (g r)) (W (g r)) : ℂ))
+        ((inner ℂ (W (g s)) (W (A (g s))) : ℂ) + (inner ℂ (W (A (g s))) (W (g s)) : ℂ)) s :=
+      (hgW s).inner ℂ (hgW s)
+    have h := Complex.reCLM.hasFDerivAt.comp_hasDerivAt s hinner
+    have hval : Complex.reCLM ((inner ℂ (W (g s)) (W (A (g s))) : ℂ)
+          + (inner ℂ (W (A (g s))) (W (g s)) : ℂ))
+        = 2 * (inner ℂ (W (A (g s))) (W (g s))).re := by
+      have hc : (inner ℂ (W (g s)) (W (A (g s))) : ℂ)
+          = (starRingEnd ℂ) (inner ℂ (W (A (g s))) (W (g s))) := (inner_conj_symm _ _).symm
+      rw [hc, Complex.reCLM_apply, Complex.add_re, Complex.conj_re]
+      ring
+    rw [hval] at h
+    have hfun : (⇑Complex.reCLM ∘ fun r : ℝ => (inner ℂ (W (g r)) (W (g r)) : ℂ))
+        = fun r : ℝ => ‖W (g r)‖ ^ 2 := by
+      funext r
+      exact inner_self_eq_norm_sq (𝕜 := ℂ) (W (g r))
+    rwa [hfun] at h
+  -- `e^{-ωt} ‖W g t‖²` is nonincreasing
+  set F : ℝ → ℝ := fun r => Real.exp (-ω * r) * ‖W (g r)‖ ^ 2 with hFdef
+  have hexp : ∀ s : ℝ, HasDerivAt (fun r : ℝ => Real.exp (-ω * r))
+      (Real.exp (-ω * s) * -ω) s := by
+    intro s
+    have h := (Real.hasDerivAt_exp (-ω * s)).comp s ((hasDerivAt_id s).const_mul (-ω))
+    simpa [Function.comp_def] using h
+  have hFderiv : ∀ s : ℝ, HasDerivAt F
+      (Real.exp (-ω * s) * -ω * ‖W (g s)‖ ^ 2
+        + Real.exp (-ω * s) * (2 * (inner ℂ (W (A (g s))) (W (g s))).re)) s :=
+    fun s => (hexp s).mul (hre s)
+  have hanti : Antitone F := by
+    refine antitone_of_deriv_nonpos (fun s => (hFderiv s).differentiableAt) fun s => ?_
+    rw [(hFderiv s).deriv]
+    have h1 := hAW (g s)
+    have h2 : (0 : ℝ) < Real.exp (-ω * s) := Real.exp_pos _
+    nlinarith
+  have hle := hanti ht
+  have h0 : F 0 = ‖W u‖ ^ 2 := by simp [hFdef, hgdef]
+  have hFt : F t = Real.exp (-ω * t) * ‖W (g t)‖ ^ 2 := rfl
+  rw [h0, hFt] at hle
+  have hstep : ‖W (g t)‖ ^ 2 ≤ Real.exp (ω * t) * ‖W u‖ ^ 2 := by
+    have h := mul_le_mul_of_nonneg_left hle (Real.exp_pos (ω * t)).le
+    rw [← mul_assoc, ← Real.exp_add, show ω * t + -ω * t = 0 from by ring, Real.exp_zero,
+      one_mul] at h
+    exact h
+  have hsq : (Real.exp (ω * t / 2) * ‖W u‖) ^ 2 = Real.exp (ω * t) * ‖W u‖ ^ 2 := by
+    rw [mul_pow, sq (Real.exp (ω * t / 2)), ← Real.exp_add,
+      show ω * t / 2 + ω * t / 2 = ω * t from by ring]
+  have hnn : (0 : ℝ) ≤ Real.exp (ω * t / 2) * ‖W u‖ := by positivity
+  nlinarith [norm_nonneg (W (g t))]
+
+end Gronwall

@@ -6,6 +6,7 @@ Authors: Rémi Robin
 import MathematicalPhysics.QuantumSemigroup.Implemented
 import MathematicalPhysics.OperatorSemigroup.Core
 import MathematicalPhysics.OperatorSemigroup.Laplace
+import MathematicalPhysics.OperatorSemigroup.TrotterKato
 
 /-!
 # A core for the generator of the implemented semigroup
@@ -461,3 +462,91 @@ theorem isPositivityPreserving_laplace {T : C0Semigroup ℂ (TraceClassOp H)} {M
 end Positivity
 
 end C0Semigroup
+
+/-! ### Weak convergence against a trace-norm convergent sequence -/
+
+namespace TraceClassOp
+
+/-- `‖T ↦ ⟪v, T v⟫‖ ≤ ‖v‖²`. -/
+theorem norm_innerTC_le (v : H) : ‖innerTC (H := H) v‖ ≤ ‖v‖ * ‖v‖ :=
+  ContinuousLinearMap.opNorm_le_bound _ (by positivity) fun T => by
+    rw [innerTC_apply]
+    calc ‖inner ℂ v (T.toCLM v)‖ ≤ ‖v‖ * ‖T.toCLM v‖ := norm_inner_le_norm _ _
+      _ ≤ ‖v‖ * (‖T.toCLM‖ * ‖v‖) := by gcongr; exact T.toCLM.le_opNorm v
+      _ ≤ ‖v‖ * (‖T‖ * ‖v‖) := by gcongr; exact TraceClassOp.norm_toCLM_le T
+      _ = ‖v‖ * ‖v‖ * ‖T‖ := by ring
+
+/-- **`⟪z_n, T_n z_n⟫ → ⟪z, T z⟫`** when `T_n → T` in *trace norm* and `z_n ⇀ z` weakly with
+`‖z_n‖ ≤ C`.
+
+Weak convergence is not enough against a merely bounded operator; it is enough against a
+trace-class one, because the matrix units `|x⟩⟨y|` span a dense subspace of `𝓢¹(H)` and on a
+matrix unit the pairing splits as `⟪y, z_n⟫ ⟪z_n, x⟫`, a product of two convergent scalars.
+The uniform bound `‖T ↦ ⟪z_n, T z_n⟫‖ ≤ C²` extends the convergence from the matrix units to
+all of `𝓢¹(H)`, and the passage from `T` to `T_n` costs `C² ‖T_n - T‖ ≤ C² ‖T_n - T‖₁`. -/
+theorem tendsto_inner_of_tendsto_of_weak {ι : Type*} (bs : HilbertBasis ι ℂ H)
+    {T : ℕ → TraceClassOp H} {T₀ : TraceClassOp H} (hT : Tendsto T atTop (𝓝 T₀))
+    {z : ℕ → H} {z₀ : H} {C : ℝ} (hCz : ∀ n, ‖z n‖ ≤ C)
+    (hw : ∀ y : H, Tendsto (fun n => (inner ℂ y (z n) : ℂ)) atTop (𝓝 (inner ℂ y z₀))) :
+    Tendsto (fun n => (inner ℂ (z n) ((T n).toCLM (z n)) : ℂ)) atTop
+      (𝓝 (inner ℂ z₀ (T₀.toCLM z₀))) := by
+  have hC0 : (0 : ℝ) ≤ C := (norm_nonneg _).trans (hCz 0)
+  -- the weak limit obeys the same bound
+  have hz₀ : ‖z₀‖ ≤ C := by
+    have hlim : Tendsto (fun n => ‖(inner ℂ z₀ (z n) : ℂ)‖) atTop
+        (𝓝 ‖(inner ℂ z₀ z₀ : ℂ)‖) := (continuous_norm.tendsto _).comp (hw z₀)
+    have hb : ∀ n, ‖(inner ℂ z₀ (z n) : ℂ)‖ ≤ ‖z₀‖ * C :=
+      fun n => (norm_inner_le_norm _ _).trans (by gcongr; exact hCz n)
+    have hle : ‖(inner ℂ z₀ z₀ : ℂ)‖ ≤ ‖z₀‖ * C :=
+      le_of_tendsto hlim (Eventually.of_forall hb)
+    have heq : ‖(inner ℂ z₀ z₀ : ℂ)‖ = ‖z₀‖ ^ 2 := by
+      rw [inner_self_eq_norm_sq_to_K (𝕜 := ℂ)]
+      simp
+    rw [heq] at hle
+    rcases eq_or_lt_of_le (norm_nonneg z₀) with h0 | h0
+    · rw [← h0]; exact hC0
+    · nlinarith
+  -- step 1: replace `T n` by `T₀`
+  have hstep1 : Tendsto (fun n => innerTC (z n) (T n) - innerTC (z n) T₀) atTop (𝓝 0) := by
+    rw [tendsto_zero_iff_norm_tendsto_zero]
+    have hb : ∀ n, ‖innerTC (z n) (T n) - innerTC (z n) T₀‖ ≤ C * C * ‖T n - T₀‖ := by
+      intro n
+      rw [← map_sub]
+      refine ((innerTC (z n)).le_opNorm _).trans ?_
+      exact mul_le_mul_of_nonneg_right
+        ((norm_innerTC_le (z n)).trans (by gcongr <;> exact hCz n)) (norm_nonneg _)
+    have hz : Tendsto (fun n => C * C * ‖T n - T₀‖) atTop (𝓝 (C * C * 0)) :=
+      tendsto_const_nhds.mul (tendsto_iff_norm_sub_tendsto_zero.mp hT)
+    rw [mul_zero] at hz
+    exact squeeze_zero (fun n => norm_nonneg _) hb hz
+  -- step 2: `⟪z n, T₀ z n⟫ → ⟪z₀, T₀ z₀⟫`
+  have hstep2 : Tendsto (fun n => innerTC (z n) T₀) atTop (𝓝 (innerTC z₀ T₀)) := by
+    refine ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le
+      (Φ := fun n => innerTC (z n)) (Φ₀ := innerTC z₀) (C := C * C + C * C) (fun n => ?_)
+      (TraceClassOp.dense_span_mkRankOne bs (dense_univ (X := H))) ?_ T₀
+    · refine (norm_sub_le _ _).trans ?_
+      have h1 := (norm_innerTC_le (z n)).trans
+        (mul_le_mul (hCz n) (hCz n) (norm_nonneg _) hC0)
+      have h2 := (norm_innerTC_le z₀).trans (mul_le_mul hz₀ hz₀ (norm_nonneg _) hC0)
+      linarith
+    · intro W hW
+      induction hW using Submodule.span_induction with
+      | mem w hw' =>
+          obtain ⟨y, -, x, -, rfl⟩ := hw'
+          have hval : ∀ u : H, innerTC u (TraceClassOp.mkRankOne y x)
+              = (inner ℂ y u : ℂ) * inner ℂ u x := by
+            intro u
+            rw [innerTC_apply, TraceClassOp.toCLM_mkRankOne, rankOne_apply, inner_smul_right]
+          simp only [hval]
+          have hx : Tendsto (fun n => (inner ℂ (z n) x : ℂ)) atTop (𝓝 (inner ℂ z₀ x)) := by
+            have hc := (Complex.continuous_conj.tendsto _).comp (hw x)
+            simp only [Function.comp_def, inner_conj_symm] at hc
+            exact hc
+          exact (hw y).mul hx
+      | zero => simp
+      | add w w' _ _ hww hww' => simpa [inner_add_right] using hww.add hww'
+      | smul c w _ hww => simpa [inner_smul_right] using hww.const_smul c
+  have := hstep1.add hstep2
+  simpa using this
+
+end TraceClassOp

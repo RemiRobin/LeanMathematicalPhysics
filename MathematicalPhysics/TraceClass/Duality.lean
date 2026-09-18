@@ -142,6 +142,14 @@ theorem pairing_mkRankOne (V : H →L[ℂ] H) (y x : H) :
   rw [pairing_apply, toCLM_mkRankOne, trace_eq_tsum htc b,
     (hasSum_inner_rankOne_mul V y x b).tsum_eq]
 
+/-- `tr (ν |v⟩⟨v|) = ⟪v, ν v⟫`. -/
+theorem trace_mul_rankOne (ν : TraceClassOp H) (v : H) :
+    trace (ν.toCLM * rankOne v v) = inner ℂ v (ν.toCLM v) := by
+  rw [trace_mul_comm ν.isTraceClass]
+  have h := pairing_mkRankOne ν.toCLM v v
+  rw [pairing_apply, toCLM_mkRankOne] at h
+  exact h
+
 theorem pairing_add (V W : H →L[ℂ] H) : pairing (V + W) = pairing V + pairing W := by
   refine ContinuousLinearMap.ext fun T => ?_
   have e : (pairing V + pairing W) T = pairing V T + pairing W T := rfl
@@ -536,6 +544,30 @@ theorem dualMap_nonneg (b : HilbertBasis ι ℂ H) {Ψ : TraceClassOp H →L[ℂ
       trace_dualMap b Ψ V (mkRankOne u u)]
   rw [h1]
   exact trace_mul_nonneg (hΨ _ (by rw [toCLM_mkRankOne]; exact rankOne_self_nonneg u)) hV
+
+/-! ### The dual of a trace-preserving, positivity-preserving map
+
+The hypotheses are `IsTracePreserving Ψ` and `IsPositivityPreserving Ψ` of
+`QuantumSemigroup/Basic.lean`, spelled out so that this file stays inside the `TraceClass`
+layer. -/
+
+theorem dualMap_one_of_isTracePreserving (b : HilbertBasis ι ℂ H)
+    {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+    (htr : ∀ T : TraceClassOp H, trace (Ψ T).toCLM = trace T.toCLM) :
+    dualMap Ψ 1 = 1 := by
+  refine pairing_injective ?_
+  rw [pairing_dualMap b]
+  ext ρ
+  simp [htr ρ]
+
+theorem dualMap_mono (b : HilbertBasis ι ℂ H) {Ψ : TraceClassOp H →L[ℂ] TraceClassOp H}
+    (hpos : ∀ T : TraceClassOp H, 0 ≤ T.toCLM → 0 ≤ (Ψ T).toCLM) {V W : H →L[ℂ] H}
+    (h : V ≤ W) :
+    dualMap Ψ V ≤ dualMap Ψ W := by
+  have hsplit : dualMap Ψ W = dualMap Ψ (W - V) + dualMap Ψ V := by
+    rw [← dualMap_add b, sub_add_cancel]
+  rw [← sub_nonneg, hsplit, add_sub_cancel_right]
+  exact dualMap_nonneg b hpos (sub_nonneg.mpr h)
 
 /-! ### The cone bound controls `Ψ⋆ 1` -/
 

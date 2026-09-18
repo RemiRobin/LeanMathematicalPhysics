@@ -1,4 +1,7 @@
 import MathematicalPhysics.Analysis.CoherentTransform
+import MathematicalPhysics.Analysis.Misc
+import MathematicalPhysics.Analysis.Cutoff
+import MathematicalPhysics.Analysis.CompactOperator
 import MathematicalPhysics.OperatorSemigroup.Instances
 import MathematicalPhysics.OperatorSemigroup.Defs
 import MathematicalPhysics.OperatorSemigroup.Bounded
@@ -39,6 +42,7 @@ import MathematicalPhysics.Weighted.CompactEmbedding
 import MathematicalPhysics.Bosonic.Fock
 import MathematicalPhysics.Bosonic.Weight
 import MathematicalPhysics.Bosonic.FiniteRank
+import MathematicalPhysics.Bosonic.DiagonalEnd
 import MathematicalPhysics.Bosonic.Lindblad
 import MathematicalPhysics.Bosonic.Moments
 import MathematicalPhysics.Bosonic.Sobolev

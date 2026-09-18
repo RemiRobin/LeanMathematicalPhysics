@@ -145,3 +145,23 @@ theorem hasGeneratorAt_ofBounded (B : E →L[𝕜] E) (x : E) :
   simp [Function.comp, slope, vsub_eq_sub, ofBounded_apply B hu0.le]
 
 end C0Semigroup
+
+/-- **`exp (τ A) y = y` when `A y = 0`**: only the zeroth term of the exponential series
+survives. -/
+theorem exp_smul_apply_of_apply_eq_zero {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
+    [CompleteSpace E] (A : E →L[ℂ] E) (τ : ℝ) {y : E} (h : A y = 0) :
+    NormedSpace.exp (τ • A) y = y := by
+  have hsum : HasSum (fun n : ℕ => ((n.factorial : ℂ))⁻¹ • (τ • A) ^ n) (NormedSpace.exp (τ • A)) :=
+    NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) (τ • A)
+  have happ := (ContinuousLinearMap.apply ℂ E y).hasSum hsum
+  simp only [ContinuousLinearMap.apply_apply] at happ
+  have hAy : (τ • A) y = 0 := by
+    rw [smul_apply, h, smul_zero]
+  have hterm : ∀ n : ℕ, n ≠ 0 → (((n.factorial : ℂ))⁻¹ • (τ • A) ^ n) y = 0 := by
+    intro n hn
+    obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+    rw [smul_apply, pow_succ, mul_apply_eq_comp, hAy, map_zero, smul_zero]
+  have hsingle : HasSum (fun n : ℕ => (((n.factorial : ℂ))⁻¹ • (τ • A) ^ n) y)
+      ((((0 : ℕ).factorial : ℂ))⁻¹ • (τ • A) ^ 0 <| y) := hasSum_single 0 hterm
+  have := happ.unique hsingle
+  simpa using this

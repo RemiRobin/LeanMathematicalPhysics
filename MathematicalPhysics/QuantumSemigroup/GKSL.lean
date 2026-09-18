@@ -7,6 +7,8 @@ import MathematicalPhysics.QuantumSemigroup.Markov
 import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.OperatorSemigroup.Trotter
+import MathematicalPhysics.QuantumSemigroup.Contraction
+import MathematicalPhysics.OperatorSemigroup.Dissipative
 
 /-!
 # The GKSL generator with bounded coefficients
@@ -360,3 +362,84 @@ not a `simp` lemma: it unfolds a bundled operator. -/
 theorem gkslQuantumMarkovSemigroup_apply {K : ℕ} {Hm : H →L[ℂ] H}
     (hHm : IsSelfAdjoint Hm) (L : Fin K → (H →L[ℂ] H)) (t : ℝ) :
     gkslQuantumMarkovSemigroup hHm L t = gkslSemigroup Hm L t := rfl
+
+/-! ### A bounded GKSL semigroup is a trace-norm contraction
+
+Positivity and trace preservation only give `‖·‖ ≤ 2` on the *complex* trace class; the sharp
+constant `1` needs the 2-positivity of the dual map
+(`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL`). -/
+
+section BoundedGKSL
+
+open Filter Topology NormedSpace OperatorPositiveMap TraceClassOp
+
+variable {ι : Type*}
+
+/-- **The dual of a bounded GKSL semigroup is 2-positive.**
+
+This is `isPositivityPreserving_gkslSemigroup` run through the 2-positivity API: the two Trotter
+factors are, respectively, a norm-convergent series of nonnegative multiples of powers of a sum
+of Kraus sandwiches, and a single Kraus sandwich. -/
+theorem isTwoPositive_dualMapL_gkslSemigroup (b : HilbertBasis ι ℂ H) {Hm : H →L[ℂ] H}
+    (hHm : IsSelfAdjoint Hm) (Lj : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
+    IsTwoPositive (dualMapL b (gkslSemigroup Hm Lj t)) := by
+  set Φ : TraceClassOp H →L[ℂ] TraceClassOp H := ∑ j, sandwich (Lj j) (star (Lj j)) with hΦdef
+  set Ψ : TraceClassOp H →L[ℂ] TraceClassOp H :=
+    sandwich (gkslDrift Hm Lj) 1 + sandwich 1 (star (gkslDrift Hm Lj)) with hΨdef
+  have hgt : (gkslSemigroup Hm Lj) t = exp (t • (Φ + Ψ)) := by
+    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
+  have hΦtwo : IsTwoPositive (dualMapL b Φ) :=
+    isTwoPositive_dualMapL_sum b fun j _ => isTwoPositive_dualMapL_sandwich_star b _
+  have hexpΦ : ∀ s : ℝ, 0 ≤ s → IsTwoPositive (dualMapL b (exp (s • Φ))) := by
+    intro s hs
+    have hsum : HasSum (fun n : ℕ => ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n) (exp (s • Φ)) :=
+      NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) (s • Φ)
+    refine isTwoPositive_dualMapL_of_hasSum b (fun n => ?_) hsum
+    have hterm : ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n
+        = (((n.factorial : ℝ))⁻¹ * s ^ n : ℝ) • Φ ^ n := by
+      rw [RCLike.real_smul_eq_coe_smul (K := ℂ) s Φ, smul_pow, smul_smul,
+        RCLike.real_smul_eq_coe_smul (K := ℂ) (((n.factorial : ℝ))⁻¹ * s ^ n) (Φ ^ n)]
+      push_cast
+      ring_nf
+    rw [hterm]
+    exact isTwoPositive_dualMapL_smul b (by positivity) (isTwoPositive_dualMapL_pow b hΦtwo n)
+  have hexpΨ : ∀ s : ℝ, IsTwoPositive (dualMapL b (exp (s • Ψ))) := by
+    intro s
+    rw [hΨdef, exp_smul_sandwich_add_star]
+    exact isTwoPositive_dualMapL_sandwich_star b _
+  rw [hgt]
+  refine isTwoPositive_dualMapL_of_tendsto b (l := atTop)
+    (Ψn := fun n : ℕ => (exp ((t / n) • Φ) * exp ((t / n) • Ψ)) ^ n) (fun n => ?_) (fun T => ?_)
+  · exact isTwoPositive_dualMapL_pow b
+      (isTwoPositive_dualMapL_comp b (hexpΦ (t / n) (by positivity)) (hexpΨ (t / n))) n
+  · exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
+      (C0Semigroup.tendsto_exp_trotter _ _ t)
+
+/-- **A bounded GKSL semigroup is a trace-norm contraction.**
+
+On the positive cone this is trace preservation, `‖exp (t 𝓛) T‖₁ = tr (exp (t 𝓛) T) = tr T`;
+the extension to the complex trace class with the *same* constant is
+`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL`, fed with the 2-positivity above. -/
+theorem norm_gkslSemigroup_le (b : HilbertBasis ι ℂ H) {Hm : H →L[ℂ] H}
+    (hHm : IsSelfAdjoint Hm) (Lj : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
+    ‖(gkslSemigroup Hm Lj) t‖ ≤ 1 := by
+  refine opNorm_le_of_isTwoPositive_dualMapL b
+    (isTwoPositive_dualMapL_gkslSemigroup b hHm Lj ht) zero_le_one fun T hT => ?_
+  have hpos : 0 ≤ ((gkslSemigroup Hm Lj) t T).toCLM :=
+    isPositivityPreserving_gkslSemigroup hHm Lj ht T hT
+  have h1 : (‖(gkslSemigroup Hm Lj) t T‖ : ℂ) = trace ((gkslSemigroup Hm Lj) t T).toCLM :=
+    (trace_eq_norm_of_nonneg hpos).symm
+  have h2 : trace ((gkslSemigroup Hm Lj) t T).toCLM = trace T.toCLM :=
+    isTracePreserving_gkslSemigroup Hm Lj t T
+  have h3 : (‖(gkslSemigroup Hm Lj) t T‖ : ℂ) = (‖T‖ : ℂ) := by
+    rw [h1, h2, trace_eq_norm_of_nonneg hT]
+  rw [one_mul]
+  exact le_of_eq (Complex.ofReal_injective h3)
+
+/-- **A bounded GKSL semigroup with self-adjoint Hamiltonian is a contraction semigroup.** -/
+theorem isContraction_gkslSemigroup (b : HilbertBasis ι ℂ H) {Hm : H →L[ℂ] H}
+    (hHm : IsSelfAdjoint Hm) (Lj : Fin K → (H →L[ℂ] H)) :
+    (gkslSemigroup Hm Lj).IsContraction := fun t ht => by
+  simpa using norm_gkslSemigroup_le b hHm Lj ht
+
+end BoundedGKSL

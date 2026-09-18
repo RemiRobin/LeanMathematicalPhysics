@@ -58,6 +58,60 @@ variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [Normed
 
 end C0Semigroup
 
+/-- **A uniformly bounded sequence of operators converging on a dense set converges
+everywhere.**  A general fact about Banach spaces. -/
+theorem ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le {𝕜 : Type*} [RCLike 𝕜]
+    {E F : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [NormedAddCommGroup F]
+    [NormedSpace 𝕜 F] {Φ : ℕ → E →L[𝕜] F} {Φ₀ : E →L[𝕜] F} {C : ℝ} (hC : ∀ n, ‖Φ n - Φ₀‖ ≤ C)
+    {D : Set E} (hD : Dense D) (h : ∀ y ∈ D, Tendsto (fun n => Φ n y) atTop (𝓝 (Φ₀ y)))
+    (y : E) : Tendsto (fun n => Φ n y) atTop (𝓝 (Φ₀ y)) := by
+  have hC0 : (0 : ℝ) ≤ C := le_trans (norm_nonneg _) (hC 0)
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  obtain ⟨w, hwD, hw⟩ :=
+    Metric.mem_closure_iff.mp (hD y) (ε / (2 * (C + 1))) (by positivity)
+  obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp (h w hwD) (ε / 2) (by positivity)
+  refine ⟨N, fun n hn => ?_⟩
+  have e1 : Φ n y - Φ₀ y = (Φ n - Φ₀) (y - w) + (Φ n w - Φ₀ w) := by
+    have e2 : (Φ n - Φ₀) (y - w) = Φ n y - Φ n w - (Φ₀ y - Φ₀ w) := by simp
+    rw [e2]; abel
+  have b1 : ‖(Φ n - Φ₀) (y - w)‖ ≤ C * ‖y - w‖ :=
+    ((Φ n - Φ₀).le_opNorm _).trans (mul_le_mul_of_nonneg_right (hC n) (norm_nonneg _))
+  have b3 : ‖y - w‖ < ε / (2 * (C + 1)) := by rwa [← dist_eq_norm]
+  have h2 : C * (ε / (2 * (C + 1))) < ε / 2 := by
+    have hrw : C * (ε / (2 * (C + 1))) = C * ε / (2 * (C + 1)) := by ring
+    rw [hrw, div_lt_div_iff₀ (by positivity) (by norm_num : (0 : ℝ) < 2)]
+    nlinarith
+  have b4 : ‖(Φ n - Φ₀) (y - w)‖ < ε / 2 :=
+    lt_of_le_of_lt b1 (lt_of_le_of_lt (mul_le_mul_of_nonneg_left b3.le hC0) h2)
+  have b2 : ‖Φ n w - Φ₀ w‖ < ε / 2 := by rw [← dist_eq_norm]; exact hN n hn
+  rw [dist_eq_norm, e1]
+  exact lt_of_le_of_lt (norm_add_le _ _) (by linarith)
+
+/-- **Weak convergence from a dense set plus a uniform bound.**  This is the Riesz
+transcription of `ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le`. -/
+theorem tendsto_inner_of_dense_of_norm_le {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] {x : ℕ → H} {x₀ : H} {C : ℝ}
+    (hb : ∀ n, ‖x n‖ ≤ C) (hb0 : ‖x₀‖ ≤ C) {D : Set H} (hD : Dense D)
+    (h : ∀ y ∈ D, Tendsto (fun n => (inner ℂ y (x n) : ℂ)) atTop (𝓝 (inner ℂ y x₀)))
+    (y : H) : Tendsto (fun n => (inner ℂ y (x n) : ℂ)) atTop (𝓝 (inner ℂ y x₀)) := by
+  have hconj : ∀ u w : H, (inner ℂ u w : ℂ) = (starRingEnd ℂ) (inner ℂ w u) :=
+    fun u w => (inner_conj_symm (𝕜 := ℂ) u w).symm
+  have hmain : ∀ u : H, Tendsto (fun n => (inner ℂ (x n) u : ℂ)) atTop
+      (𝓝 (inner ℂ x₀ u)) := by
+    refine ContinuousLinearMap.tendsto_apply_of_dense_of_norm_sub_le
+      (Φ := fun n => innerSL ℂ (x n)) (Φ₀ := innerSL ℂ x₀) (C := C + C) (fun n => ?_) hD ?_
+    · refine (norm_sub_le _ _).trans ?_
+      rw [innerSL_apply_norm, innerSL_apply_norm]
+      linarith [hb n]
+    · intro w hw
+      have hc := (Complex.continuous_conj.tendsto _).comp (h w hw)
+      simp only [Function.comp_def, ← hconj] at hc
+      exact hc
+  have hc := (Complex.continuous_conj.tendsto _).comp (hmain y)
+  simp only [Function.comp_def, ← hconj] at hc
+  exact hc
+
 /-- **Strong convergence of a uniformly bounded sequence of operators is uniform on compact
 sets.**  This is the one genuinely analytic ingredient of Trotter–Kato: the resolvents
 `R(lam, Aₙ)` are uniformly bounded by `(lam - ω)⁻¹`, so their strong convergence upgrades to
