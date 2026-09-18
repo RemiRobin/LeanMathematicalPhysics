@@ -1,5 +1,7 @@
 import MathematicalPhysics.Analysis.CoherentTransform
 import MathematicalPhysics.Analysis.Misc
+import MathematicalPhysics.Analysis.Cutoff
+import MathematicalPhysics.Analysis.CompactOperator
 import MathematicalPhysics.OperatorSemigroup.Instances
 import MathematicalPhysics.OperatorSemigroup.Defs
 import MathematicalPhysics.OperatorSemigroup.Bounded

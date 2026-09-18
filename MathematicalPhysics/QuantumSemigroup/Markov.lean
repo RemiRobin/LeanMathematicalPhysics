@@ -65,14 +65,6 @@ variable (P : QuantumMarkovSemigroup H)
 
 @[simp] theorem coe_toC0Semigroup : ⇑P.toC0Semigroup = ⇑P := rfl
 
-/-- The semigroup law in applied form: `S_{τ+r} ρ = S_r (S_τ ρ)`. -/
-theorem apply_add_apply (S : QuantumMarkovSemigroup H) {τ r : ℝ} (hτ : 0 ≤ τ) (hr : 0 ≤ r)
-    (ρ : TraceClassOp H) : S (τ + r) ρ = S r (S τ ρ) := by
-  have h : S.toC0Semigroup (r + τ) = (S.toC0Semigroup r).comp (S.toC0Semigroup τ) :=
-    S.toC0Semigroup.map_add hr hτ
-  have h2 := congrArg (fun A : TraceClassOp H →L[ℂ] TraceClassOp H => A ρ) h
-  simpa [add_comm] using h2
-
 /-- **The trivial quantum Markov semigroup**, `P t = 1`: a closed system with zero
 Hamiltonian, and a witness that the definition above is not vacuous. -/
 noncomputable def trivial (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
@@ -166,5 +158,24 @@ and stays in the state space by `isDensityOperator_apply`. -/
 theorem continuousOn_apply (T : TraceClassOp H) :
     ContinuousOn (fun t : ℝ => P t T) (Set.Ici 0) :=
   P.toC0Semigroup.continuousOn_apply T
+
+/-- `S (n t) = (S t)ⁿ`. -/
+theorem apply_natCast_mul (S : QuantumMarkovSemigroup H) {t : ℝ} (ht : 0 ≤ t) (n : ℕ) :
+    S ((n : ℝ) * t) = S t ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      have hcast : ((n : ℝ) + 1) * t = t + (n : ℝ) * t := by ring
+      have hnn : (0 : ℝ) ≤ (n : ℝ) * t := by positivity
+      rw [Nat.cast_succ, hcast, S.map_add ht hnn, ih, pow_succ']
+      rfl
+
+/-- The semigroup law in applied form: `S_{τ+r} ρ = S_r (S_τ ρ)`. -/
+theorem apply_add_apply (S : QuantumMarkovSemigroup H) {τ r : ℝ} (hτ : 0 ≤ τ) (hr : 0 ≤ r)
+    (ρ : TraceClassOp H) : S (τ + r) ρ = S r (S τ ρ) := by
+  have h : S.toC0Semigroup (r + τ) = (S.toC0Semigroup r).comp (S.toC0Semigroup τ) :=
+    S.toC0Semigroup.map_add hr hτ
+  have h2 := congrArg (fun A : TraceClassOp H →L[ℂ] TraceClassOp H => A ρ) h
+  simpa [add_comm] using h2
 
 end QuantumMarkovSemigroup
