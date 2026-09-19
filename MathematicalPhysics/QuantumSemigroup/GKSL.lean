@@ -426,43 +426,13 @@ variable {ι : Type*}
 
 /-- **The dual of a bounded GKSL semigroup is 2-positive.**
 
-This is `isPositivityPreserving_gkslSemigroup` run through the 2-positivity API: the two Trotter
-factors are, respectively, a norm-convergent series of nonnegative multiples of powers of a sum
-of Kraus sandwiches, and a single Kraus sandwich. -/
+A corollary of `isCompletelyPositive_gkslSemigroup`: 2-positivity of the dual map is the
+`n = 2` case of complete positivity (`IsCompletelyPositive.isTwoPositive_dualMapL`).  It is
+what `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` consumes below. -/
 theorem isTwoPositive_dualMapL_gkslSemigroup (b : HilbertBasis ι ℂ H) {Hm : H →L[ℂ] H}
     (hHm : IsSelfAdjoint Hm) (Lj : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
-    IsTwoPositive (dualMapL b (gkslSemigroup Hm Lj t)) := by
-  set Φ : TraceClassOp H →L[ℂ] TraceClassOp H := ∑ j, sandwich (Lj j) (star (Lj j)) with hΦdef
-  set Ψ : TraceClassOp H →L[ℂ] TraceClassOp H :=
-    sandwich (gkslDrift Hm Lj) 1 + sandwich 1 (star (gkslDrift Hm Lj)) with hΨdef
-  have hgt : (gkslSemigroup Hm Lj) t = exp (t • (Φ + Ψ)) := by
-    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
-  have hΦtwo : IsTwoPositive (dualMapL b Φ) :=
-    isTwoPositive_dualMapL_sum b fun j _ => isTwoPositive_dualMapL_sandwich_star b _
-  have hexpΦ : ∀ s : ℝ, 0 ≤ s → IsTwoPositive (dualMapL b (exp (s • Φ))) := by
-    intro s hs
-    have hsum : HasSum (fun n : ℕ => ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n) (exp (s • Φ)) :=
-      NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) (s • Φ)
-    refine isTwoPositive_dualMapL_of_hasSum b (fun n => ?_) hsum
-    have hterm : ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n
-        = (((n.factorial : ℝ))⁻¹ * s ^ n : ℝ) • Φ ^ n := by
-      rw [RCLike.real_smul_eq_coe_smul (K := ℂ) s Φ, smul_pow, smul_smul,
-        RCLike.real_smul_eq_coe_smul (K := ℂ) (((n.factorial : ℝ))⁻¹ * s ^ n) (Φ ^ n)]
-      push_cast
-      ring_nf
-    rw [hterm]
-    exact isTwoPositive_dualMapL_smul b (by positivity) (isTwoPositive_dualMapL_pow b hΦtwo n)
-  have hexpΨ : ∀ s : ℝ, IsTwoPositive (dualMapL b (exp (s • Ψ))) := by
-    intro s
-    rw [hΨdef, exp_smul_sandwich_add_star]
-    exact isTwoPositive_dualMapL_sandwich_star b _
-  rw [hgt]
-  refine isTwoPositive_dualMapL_of_tendsto b (l := atTop)
-    (Ψn := fun n : ℕ => (exp ((t / n) • Φ) * exp ((t / n) • Ψ)) ^ n) (fun n => ?_) (fun T => ?_)
-  · exact isTwoPositive_dualMapL_pow b
-      (isTwoPositive_dualMapL_comp b (hexpΦ (t / n) (by positivity)) (hexpΨ (t / n))) n
-  · exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
-      (C0Semigroup.tendsto_exp_trotter _ _ t)
+    IsTwoPositive (dualMapL b (gkslSemigroup Hm Lj t)) :=
+  (isCompletelyPositive_gkslSemigroup hHm Lj ht).isTwoPositive_dualMapL b
 
 /-- **A bounded GKSL semigroup is a trace-norm contraction.**
 
