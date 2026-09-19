@@ -14,6 +14,8 @@ import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
 import MathematicalPhysics.OperatorSemigroup.Uniqueness
+import MathematicalPhysics.OperatorSemigroup.LaplaceInjective
+import MathematicalPhysics.OperatorSemigroup.MildUniqueness
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.Duhamel
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
@@ -73,6 +75,7 @@ import MathematicalPhysics.Bosonic.Unbounded.Polynomial
 import MathematicalPhysics.Bosonic.Unbounded.WeightedBound
 import MathematicalPhysics.Bosonic.Unbounded.Smooth
 import MathematicalPhysics.Bosonic.Truncation
+import MathematicalPhysics.Bosonic.Uniqueness
 import MathematicalPhysics.Bosonic.DriftGeneration
 import MathematicalPhysics.Bosonic.Dyson
 import MathematicalPhysics.Convergence.Absorbing
