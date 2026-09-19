@@ -8,6 +8,7 @@ import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.QuantumSemigroup.Contraction
+import MathematicalPhysics.QuantumSemigroup.CompletelyPositive
 import MathematicalPhysics.OperatorSemigroup.Dissipative
 
 /-!
@@ -85,6 +86,11 @@ vanishing derivative.
   `TraceClassOp.exp_smul_sandwich_add_star` — exponentials of one- and two-sided sandwiches.
 * `isPositivityPreserving_gkslSemigroup` — **`exp (t 𝓛)` preserves positivity** for `t ≥ 0`
   and self-adjoint `Hm`.
+* `isCompletelyPositive_gkslSemigroup` — **`exp (t 𝓛)` is completely positive** for `t ≥ 0`
+  and self-adjoint `Hm`: the same Trotter argument, with `IsCompletelyPositive` in place of
+  `IsPositivityPreserving` at every step (a Kraus sandwich is completely positive, and
+  complete positivity is stable under sums, nonnegative multiples, products and strong
+  limits).
 * `isTracePreserving_gkslSemigroup` — **`exp (t 𝓛)` preserves the trace**, for any bounded
   `Hm`.
 
@@ -311,6 +317,49 @@ theorem isPositivityPreserving_gkslSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm
       exact isPositivityPreserving_sandwich_star _
 
 open TraceClassOp in
+/-- **The GKSL semigroup is completely positive** at nonnegative times, for a self-adjoint
+Hamiltonian.
+
+This is `isPositivityPreserving_gkslSemigroup` with complete positivity in place of positivity
+preservation; the Trotter argument is unchanged, because `IsCompletelyPositive` enjoys the same
+four closure properties that the proof uses:
+
+* `exp (s Φ)` is completely positive for `s ≥ 0`, `Φ = ∑ⱼ Lⱼ · Lⱼ⋆` being a sum of Kraus
+  sandwiches (`TraceClassOp.isCompletelyPositive_sandwich_star`,
+  `IsCompletelyPositive.sum`, `IsCompletelyPositive.exp_smul`);
+* `exp (s Ψ)` is the single Kraus sandwich `x ↦ exp (s G) x exp (s G)⋆`
+  (`TraceClassOp.exp_smul_sandwich_add_star`), hence completely positive for every `s`;
+* products and powers (`IsCompletelyPositive.mul`, `.pow`) and strong limits
+  (`IsCompletelyPositive.of_tendsto`) preserve complete positivity, and
+  `C0Semigroup.tendsto_exp_trotter` exhibits `exp (t 𝓛)` as such a limit.
+
+Complete positivity is strictly stronger than positivity preservation — it is what makes
+`exp (t 𝓛)` a quantum channel on a system coupled to an inert ancilla — and
+`IsCompletelyPositive.isPositivityPreserving` recovers the latter. -/
+theorem isCompletelyPositive_gkslSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm : IsSelfAdjoint Hm)
+    (L : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
+    IsCompletelyPositive (gkslSemigroup Hm L t) := by
+  have hL : (gkslSemigroup Hm L) t
+      = NormedSpace.exp (t • ((∑ j, sandwich (L j) (star (L j)))
+        + (sandwich (gkslDrift Hm L) 1 + sandwich 1 (star (gkslDrift Hm L))))) := by
+    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
+  rw [hL]
+  refine IsCompletelyPositive.of_tendsto (l := Filter.atTop)
+    (Φ := fun n : ℕ => (NormedSpace.exp ((t / n) • (∑ j, sandwich (L j) (star (L j))))
+      * NormedSpace.exp ((t / n) • (sandwich (gkslDrift Hm L) 1
+        + sandwich 1 (star (gkslDrift Hm L))))) ^ n) ?_ ?_
+  · intro T
+    exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
+      (C0Semigroup.tendsto_exp_trotter _ _ t)
+  · filter_upwards with n
+    have hts : (0 : ℝ) ≤ t / n := div_nonneg ht (Nat.cast_nonneg n)
+    refine IsCompletelyPositive.pow (IsCompletelyPositive.mul ?_ ?_) n
+    · exact (IsCompletelyPositive.sum _ fun j _ =>
+        isCompletelyPositive_sandwich_star (L j)).exp_smul hts
+    · rw [exp_smul_sandwich_add_star]
+      exact isCompletelyPositive_sandwich_star _
+
+open TraceClassOp in
 /-- **The GKSL semigroup preserves the trace**, at every time.
 
 `t ↦ tr (exp (t 𝓛) x)` has derivative `tr (𝓛 exp (t 𝓛) x)`, which vanishes by
@@ -377,43 +426,13 @@ variable {ι : Type*}
 
 /-- **The dual of a bounded GKSL semigroup is 2-positive.**
 
-This is `isPositivityPreserving_gkslSemigroup` run through the 2-positivity API: the two Trotter
-factors are, respectively, a norm-convergent series of nonnegative multiples of powers of a sum
-of Kraus sandwiches, and a single Kraus sandwich. -/
+A corollary of `isCompletelyPositive_gkslSemigroup`: 2-positivity of the dual map is the
+`n = 2` case of complete positivity (`IsCompletelyPositive.isTwoPositive_dualMapL`).  It is
+what `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` consumes below. -/
 theorem isTwoPositive_dualMapL_gkslSemigroup (b : HilbertBasis ι ℂ H) {Hm : H →L[ℂ] H}
     (hHm : IsSelfAdjoint Hm) (Lj : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
-    IsTwoPositive (dualMapL b (gkslSemigroup Hm Lj t)) := by
-  set Φ : TraceClassOp H →L[ℂ] TraceClassOp H := ∑ j, sandwich (Lj j) (star (Lj j)) with hΦdef
-  set Ψ : TraceClassOp H →L[ℂ] TraceClassOp H :=
-    sandwich (gkslDrift Hm Lj) 1 + sandwich 1 (star (gkslDrift Hm Lj)) with hΨdef
-  have hgt : (gkslSemigroup Hm Lj) t = exp (t • (Φ + Ψ)) := by
-    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
-  have hΦtwo : IsTwoPositive (dualMapL b Φ) :=
-    isTwoPositive_dualMapL_sum b fun j _ => isTwoPositive_dualMapL_sandwich_star b _
-  have hexpΦ : ∀ s : ℝ, 0 ≤ s → IsTwoPositive (dualMapL b (exp (s • Φ))) := by
-    intro s hs
-    have hsum : HasSum (fun n : ℕ => ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n) (exp (s • Φ)) :=
-      NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) (s • Φ)
-    refine isTwoPositive_dualMapL_of_hasSum b (fun n => ?_) hsum
-    have hterm : ((n.factorial : ℂ))⁻¹ • (s • Φ) ^ n
-        = (((n.factorial : ℝ))⁻¹ * s ^ n : ℝ) • Φ ^ n := by
-      rw [RCLike.real_smul_eq_coe_smul (K := ℂ) s Φ, smul_pow, smul_smul,
-        RCLike.real_smul_eq_coe_smul (K := ℂ) (((n.factorial : ℝ))⁻¹ * s ^ n) (Φ ^ n)]
-      push_cast
-      ring_nf
-    rw [hterm]
-    exact isTwoPositive_dualMapL_smul b (by positivity) (isTwoPositive_dualMapL_pow b hΦtwo n)
-  have hexpΨ : ∀ s : ℝ, IsTwoPositive (dualMapL b (exp (s • Ψ))) := by
-    intro s
-    rw [hΨdef, exp_smul_sandwich_add_star]
-    exact isTwoPositive_dualMapL_sandwich_star b _
-  rw [hgt]
-  refine isTwoPositive_dualMapL_of_tendsto b (l := atTop)
-    (Ψn := fun n : ℕ => (exp ((t / n) • Φ) * exp ((t / n) • Ψ)) ^ n) (fun n => ?_) (fun T => ?_)
-  · exact isTwoPositive_dualMapL_pow b
-      (isTwoPositive_dualMapL_comp b (hexpΦ (t / n) (by positivity)) (hexpΨ (t / n))) n
-  · exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
-      (C0Semigroup.tendsto_exp_trotter _ _ t)
+    IsTwoPositive (dualMapL b (gkslSemigroup Hm Lj t)) :=
+  (isCompletelyPositive_gkslSemigroup hHm Lj ht).isTwoPositive_dualMapL b
 
 /-- **A bounded GKSL semigroup is a trace-norm contraction.**
 

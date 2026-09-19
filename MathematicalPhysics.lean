@@ -32,6 +32,7 @@ import MathematicalPhysics.TraceClass.Approx
 import MathematicalPhysics.TraceClass.Duality
 import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.QuantumSemigroup.Markov
+import MathematicalPhysics.QuantumSemigroup.CompletelyPositive
 import MathematicalPhysics.QuantumSemigroup.GKSL
 import MathematicalPhysics.QuantumSemigroup.Contraction
 import MathematicalPhysics.QuantumSemigroup.PositiveNorm

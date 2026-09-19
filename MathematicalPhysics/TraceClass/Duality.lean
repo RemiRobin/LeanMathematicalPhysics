@@ -42,8 +42,8 @@ version of `dense_span_rankOneTC` for an arbitrary index type.)
 
 ## Main results
 
-* `TraceClassOp.pairing` — `V ↦ (T ↦ tr (T V))`, with `pairing_mkRankOne` and `pairing_add`,
-  `pairing_smul`.
+* `TraceClassOp.pairing` — `V ↦ (T ↦ tr (T V))`, with `pairing_mkRankOne`,
+  `trace_mkRankOne_mul`, `pairing_add` and `pairing_smul`.
 * `TraceClassOp.norm_pairing` — `‖pairing V‖ = ‖V‖`; `pairing_injective`.
 * `TraceClassOp.ofDual`, `TraceClassOp.pairing_ofDual` — every `φ ∈ (𝓢¹(H))⋆` is a pairing.
 * `TraceClassOp.dualEquiv` — `(H →L[ℂ] H) ≃ₗᵢ[ℂ] (TraceClassOp H →L[ℂ] ℂ)`.
@@ -149,6 +149,13 @@ theorem trace_mul_rankOne (ν : TraceClassOp H) (v : H) :
   have h := pairing_mkRankOne ν.toCLM v v
   rw [pairing_apply, toCLM_mkRankOne] at h
   exact h
+
+/-- **`tr (|x⟩⟨y| V) = ⟪y, V x⟫`.**  `pairing_mkRankOne` with the pairing unfolded; this is the
+identity that fixes the convention of every matrix-element computation below. -/
+theorem trace_mkRankOne_mul (V : H →L[ℂ] H) (y x : H) :
+    trace ((mkRankOne y x).toCLM * V) = inner ℂ y (V x) := by
+  rw [← pairing_apply]
+  exact pairing_mkRankOne V y x
 
 theorem pairing_add (V W : H →L[ℂ] H) : pairing (V + W) = pairing V + pairing W := by
   refine ContinuousLinearMap.ext fun T => ?_
