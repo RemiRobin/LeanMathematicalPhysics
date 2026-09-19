@@ -8,6 +8,7 @@ import MathematicalPhysics.TraceClass.Sandwich
 import MathematicalPhysics.OperatorSemigroup.BoundedGenerator
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.QuantumSemigroup.Contraction
+import MathematicalPhysics.QuantumSemigroup.CompletelyPositive
 import MathematicalPhysics.OperatorSemigroup.Dissipative
 
 /-!
@@ -85,6 +86,11 @@ vanishing derivative.
   `TraceClassOp.exp_smul_sandwich_add_star` — exponentials of one- and two-sided sandwiches.
 * `isPositivityPreserving_gkslSemigroup` — **`exp (t 𝓛)` preserves positivity** for `t ≥ 0`
   and self-adjoint `Hm`.
+* `isCompletelyPositive_gkslSemigroup` — **`exp (t 𝓛)` is completely positive** for `t ≥ 0`
+  and self-adjoint `Hm`: the same Trotter argument, with `IsCompletelyPositive` in place of
+  `IsPositivityPreserving` at every step (a Kraus sandwich is completely positive, and
+  complete positivity is stable under sums, nonnegative multiples, products and strong
+  limits).
 * `isTracePreserving_gkslSemigroup` — **`exp (t 𝓛)` preserves the trace**, for any bounded
   `Hm`.
 
@@ -309,6 +315,49 @@ theorem isPositivityPreserving_gkslSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm
     · exact (isPositivityPreserving_dissipator L).exp_smul hts
     · rw [exp_smul_sandwich_add_star]
       exact isPositivityPreserving_sandwich_star _
+
+open TraceClassOp in
+/-- **The GKSL semigroup is completely positive** at nonnegative times, for a self-adjoint
+Hamiltonian.
+
+This is `isPositivityPreserving_gkslSemigroup` with complete positivity in place of positivity
+preservation; the Trotter argument is unchanged, because `IsCompletelyPositive` enjoys the same
+four closure properties that the proof uses:
+
+* `exp (s Φ)` is completely positive for `s ≥ 0`, `Φ = ∑ⱼ Lⱼ · Lⱼ⋆` being a sum of Kraus
+  sandwiches (`TraceClassOp.isCompletelyPositive_sandwich_star`,
+  `IsCompletelyPositive.sum`, `IsCompletelyPositive.exp_smul`);
+* `exp (s Ψ)` is the single Kraus sandwich `x ↦ exp (s G) x exp (s G)⋆`
+  (`TraceClassOp.exp_smul_sandwich_add_star`), hence completely positive for every `s`;
+* products and powers (`IsCompletelyPositive.mul`, `.pow`) and strong limits
+  (`IsCompletelyPositive.of_tendsto`) preserve complete positivity, and
+  `C0Semigroup.tendsto_exp_trotter` exhibits `exp (t 𝓛)` as such a limit.
+
+Complete positivity is strictly stronger than positivity preservation — it is what makes
+`exp (t 𝓛)` a quantum channel on a system coupled to an inert ancilla — and
+`IsCompletelyPositive.isPositivityPreserving` recovers the latter. -/
+theorem isCompletelyPositive_gkslSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm : IsSelfAdjoint Hm)
+    (L : Fin K → (H →L[ℂ] H)) {t : ℝ} (ht : 0 ≤ t) :
+    IsCompletelyPositive (gkslSemigroup Hm L t) := by
+  have hL : (gkslSemigroup Hm L) t
+      = NormedSpace.exp (t • ((∑ j, sandwich (L j) (star (L j)))
+        + (sandwich (gkslDrift Hm L) 1 + sandwich 1 (star (gkslDrift Hm L))))) := by
+    rw [gkslSemigroup, C0Semigroup.ofBounded_apply _ ht, gksl_eq_add hHm]
+  rw [hL]
+  refine IsCompletelyPositive.of_tendsto (l := Filter.atTop)
+    (Φ := fun n : ℕ => (NormedSpace.exp ((t / n) • (∑ j, sandwich (L j) (star (L j))))
+      * NormedSpace.exp ((t / n) • (sandwich (gkslDrift Hm L) 1
+        + sandwich 1 (star (gkslDrift Hm L))))) ^ n) ?_ ?_
+  · intro T
+    exact ((ContinuousLinearMap.apply ℂ (TraceClassOp H) T).continuous.tendsto _).comp
+      (C0Semigroup.tendsto_exp_trotter _ _ t)
+  · filter_upwards with n
+    have hts : (0 : ℝ) ≤ t / n := div_nonneg ht (Nat.cast_nonneg n)
+    refine IsCompletelyPositive.pow (IsCompletelyPositive.mul ?_ ?_) n
+    · exact (IsCompletelyPositive.sum _ fun j _ =>
+        isCompletelyPositive_sandwich_star (L j)).exp_smul hts
+    · rw [exp_smul_sandwich_add_star]
+      exact isCompletelyPositive_sandwich_star _
 
 open TraceClassOp in
 /-- **The GKSL semigroup preserves the trace**, at every time.
