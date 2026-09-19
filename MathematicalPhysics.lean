@@ -14,6 +14,7 @@ import MathematicalPhysics.OperatorSemigroup.LumerPhillips
 import MathematicalPhysics.OperatorSemigroup.Neumann
 import MathematicalPhysics.OperatorSemigroup.Laplace
 import MathematicalPhysics.OperatorSemigroup.Uniqueness
+import MathematicalPhysics.OperatorSemigroup.LaplaceInjective
 import MathematicalPhysics.OperatorSemigroup.Trotter
 import MathematicalPhysics.OperatorSemigroup.Duhamel
 import MathematicalPhysics.OperatorSemigroup.TrotterKato
