@@ -200,16 +200,12 @@ theorem IsPosMatrix.star_offdiag {V : Fin 2 → Fin 2 → (H →L[ℂ] H)} (hV :
 
 end OperatorPositiveMap
 
-/-! ### The trace against a matrix unit -/
+/-! ### The trace against a matrix unit
+
+`TraceClassOp.trace_mkRankOne_mul` (`TraceClass/Duality.lean`) is `tr (|x⟩⟨y| V) = ⟪y, V x⟫`;
+it is what fixes the convention of the definition below. -/
 
 namespace TraceClassOp
-
-/-- **`tr (|z⟩⟨y| V) = ⟪y, V z⟫`.**  This is `pairing_mkRankOne` with the pairing unfolded;
-it is the identity that fixes the convention of the definition below. -/
-theorem trace_mkRankOne_mul (y z : H) (V : H →L[ℂ] H) :
-    trace ((mkRankOne y z).toCLM * V) = inner ℂ y (V z) := by
-  have h := pairing_mkRankOne V y z
-  rwa [pairing_apply] at h
 
 /-- **The sanity check for the convention.**  With `mkRankOne y x = |x⟩⟨y|`, the Stinespring
 form of complete positivity reads, for the identity map,

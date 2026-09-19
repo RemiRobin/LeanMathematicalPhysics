@@ -278,11 +278,6 @@ theorem dual_le_one (b : HilbertBasis κ ℂ H) (S : QuantumMarkovSemigroup H) {
   rw [← dual_one b S ht]
   exact dualMap_mono b (S.isPositivityPreserving ht) hV
 
-theorem trace_mkRankOne_mul (V : H →L[ℂ] H) (y x : H) :
-    trace ((mkRankOne y x).toCLM * V) = inner ℂ y (V x) := by
-  rw [← pairing_apply]
-  exact pairing_mkRankOne V y x
-
 /-- **The absorbing property, in the Heisenberg picture, on `ran P`.**  Combined with
 `T_t P ≤ T_t 1 = 1` the inequality of `IsAbsorbing` is an equality there. -/
 theorem re_inner_dual_proj_eq (b : HilbertBasis κ ℂ H) (hP : IsStarProjection P)
