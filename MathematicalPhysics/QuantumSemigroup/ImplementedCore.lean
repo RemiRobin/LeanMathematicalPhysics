@@ -54,7 +54,7 @@ Finally, this is the first file that sees both `C0Semigroup.laplace` and the pos
 of a positivity-preserving semigroup on `𝓢¹(H)` preserves positivity, Equation (32) of the
 paper.  (`QuantumSemigroup/Basic.lean`, the natural home, does not reach
 `OperatorSemigroup/Laplace.lean`, and importing the whole generation theory there would make
-`Bosonic/Embed.lean` and everything above it depend on it.)
+`Bosonic/Fock/Embed.lean` and everything above it depend on it.)
 
 ## Implementation notes
 

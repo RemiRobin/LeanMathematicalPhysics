@@ -1,7 +1,7 @@
 name = "MathematicalPhysics"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["MathematicalPhysics"]
+defaultTargets = ["MathematicalPhysics", "Bosonic", "CvgCats"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -14,12 +14,20 @@ name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.33.1"
 
+# Layer 1 — the general library: semigroup theory, trace-class operators, quantum Markov
+# semigroups, weighted spaces and the abstract Harris convergence theorem.  It imports only
+# Mathlib and knows nothing about bosonic systems or about any paper.
 [[lean_lib]]
 name = "MathematicalPhysics"
 
-# The Lean development of Rémi's own papers lives next to each paper, in `my_papers/`, and
-# imports `MathematicalPhysics` as a building block.  Nothing paper-specific goes into
-# `MathematicalPhysics/`.
+# Layer 2 — m bosonic modes: Fock space, unbounded ladder operators, the bosonic Sobolev
+# spaces, and the GKSL generation theorem of Gondolf–Möbus–Rouzé.  It imports
+# `MathematicalPhysics`.
+[[lean_lib]]
+name = "Bosonic"
+
+# Layer 3 — the Lean development of Rémi's own papers, next to each paper in `my_papers/`.
+# It imports the two libraries above; nothing paper-specific goes into them.
 [[lean_lib]]
 name = "CvgCats"
 srcDir = "my_papers/cvg_cats"
