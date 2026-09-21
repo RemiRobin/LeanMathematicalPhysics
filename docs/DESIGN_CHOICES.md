@@ -31,7 +31,7 @@ The semigroup library is stated for an arbitrary `RCLike` field rather than for 
 *Why.* Generality was nearly free at the time.
 
 *Payoff, unanticipated.* The last step of the main theorem has to happen on the **real** Banach
-space of self-adjoint trace-class operators (see `PAPER_DIFF.md` §5). Because `ℝ` is `RCLike`, the
+space of self-adjoint trace-class operators (see `Bosonic/docs/PAPER_DIFF.md` §5). Because `ℝ` is `RCLike`, the
 entire semigroup library — Hille–Yosida, Lumer–Phillips, Yosida approximation, the core theorem —
 applied unchanged. Had it been written for `ℂ`, the last lemma would have required duplicating it.
 
@@ -127,7 +127,7 @@ the honest datum; carrying `W` itself as a `LinearPMap` would mean re-deriving c
 closed-graph argument at every use. `Weight.toPMap` / `ofPMap` prove the two presentations
 equivalent.
 
-*Debatable.* It is one more layer between the reader and `(1+N)^{k/4}`. `Bosonic/Sobolev.lean`
+*Debatable.* It is one more layer between the reader and `(1+N)^{k/4}`. `Bosonic/Sobolev/Basic.lean`
 compensates with `ofTraceClass`, an isometry `𝒯₁ ≃ᵢ W^{k,1}` that exhibits Equation (18) directly.
 
 ### 2.5 Positivity is Mathlib's order on `H →L[ℂ] H`
@@ -137,7 +137,7 @@ compensates with `ofTraceClass`, an isometry `𝒯₁ ≃ᵢ W^{k,1}` that exhib
 
 *One correction made mid-development*: `IsPositiveOn` (the finite-particle version used in
 Assumption 2) had been defined as `0 ≤ Re⟨v, xv⟩`, which over `ℂ` is strictly weaker than
-positivity. It now reads `0 ≤ ⟨v, xv⟩` in `ℂ`. See `PAPER_DIFF.md` §2.
+positivity. It now reads `0 ≤ ⟨v, xv⟩` in `ℂ`. See `Bosonic/docs/PAPER_DIFF.md` §2.
 
 ---
 
@@ -146,7 +146,7 @@ positivity. It now reads `0 ≤ ⟨v, xv⟩` in `ℂ`. See `PAPER_DIFF.md` §2.
 ### 3.1 Two layers with an explicit bridge
 
 `a`, `a†`, `N` and the GKSL generator live algebraically on `Module.End ℂ (finiteParticle b)`; the
-analysis lives on `H` and `𝒯₁(H)`. `Bosonic/Embed.lean` bridges them with
+analysis lives on `H` and `𝒯₁(H)`. `Bosonic/Fock/Embed.lean` bridges them with
 `Tf.toTraceClassOp : 𝒯_f →ₗ[ℂ] 𝒯₁(H)`, injective, compatible with the trace.
 
 *Why.* The algebraic identities (CCR, the GKSL form, Assumption 2's moment computation) are finite
@@ -184,11 +184,11 @@ not done.
 
 The paper works on the real Banach space `𝒯_{1,sa}` throughout, and this development first followed
 it, because the factor `2` in the Cartesian decomposition looked like a structural obstruction to
-working over `ℂ` (`PAPER_DIFF.md` §5). It is not. The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` together with
+working over `ℂ` (`Bosonic/docs/PAPER_DIFF.md` §5). It is not. The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` together with
 "a 2-positive map on `ℬ(ℋ)` attains its norm at `1`" gives
 `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` — a bound on the positive cone extends to the
 whole complex trace class with the **same** constant — and the whole of Theorem 3.1 follows over
-`ℂ` (`Bosonic/SharpResolvent.lean`, `SobolevComplex.lean`, `JumpTwoPositive.lean`,
+`ℂ` (`Bosonic/GKSL/SharpResolvent.lean`, `SobolevComplex.lean`, `JumpTwoPositive.lean`,
 `Theorem31Steps.lean`).
 
 A parallel real self-adjoint layer existed for a while and reached Lemmas 3.3 and 3.4, but never
@@ -211,7 +211,7 @@ git rather than reproving it.
   between the divergent sequence `{k_r}`; the theorem is proved at each `k` where Assumption 2
   holds, which is what the examples supply.
 * **Feller–Miyadera–Phillips.** Only the `M = 1` Hille–Yosida is formalised. This was the reason
-  the complex space looked unreachable (§5 of `PAPER_DIFF.md`); the duality argument reaches it
+  the complex space looked unreachable (§5 of `Bosonic/docs/PAPER_DIFF.md`); the duality argument reaches it
   with `M = 1`, so `FMP` is not needed and remains unformalised. Recorded in `Laplace.lean`.
 * **Trace-norm contraction with constant `1` for merely positive maps.** Left unformalised because
   it is *false* in that generality — the sharp statement needs 2-positivity. Both are now proved:
