@@ -1,16 +1,23 @@
 # `MathematicalPhysics` — the general library
 
-Layer 1 of the repository ([root README](../README.md)). Operator-semigroup theory, the
-trace-class operators, quantum Markov semigroups, weighted Banach spaces, and an abstract
-Harris-type convergence theorem.
+A standalone Lean 4 library that **depends on Mathlib only** (tag `v4.33.1`):
+operator-semigroup theory, the trace-class operators, quantum Markov semigroups, weighted
+Banach spaces, and an abstract Harris-type convergence theorem. Everything is proved: no
+`sorry`, and no axioms beyond `propext, Classical.choice, Quot.sound`.
 
-It imports **only Mathlib**. Nothing in it is specific to a bosonic mode or to a paper: no
-Fock space, no `catData`, no `H_L`. It is the layer that is worth upstreaming, and it is
-meant to become a repository of its own.
+Nothing in it is specific to a bosonic mode or to a paper: no Fock space, no `catData`, no
+`H_L`. It is the layer that is worth upstreaming, and it is the bottom of a stack of three
+repositories:
+
+| Repository | Depends on | Contents |
+|---|---|---|
+| **`MathematicalPhysics`** (this one) | Mathlib | `C₀`-semigroups, trace class, quantum Markov semigroups, weighted spaces, an abstract Harris theorem |
+| the companion repository `Bosonic` | this one | `m` bosonic modes: Fock space, unbounded ladder operators, bosonic Sobolev spaces, the generation theorem of Gondolf–Möbus–Rouzé |
+| the companion repository `CvgCats` | the two above | one paper: convergence of the two-mode cat qubit |
 
 ## Layout
 
-The library root is [`../MathematicalPhysics.lean`](../MathematicalPhysics.lean), which
+The library root is [`MathematicalPhysics.lean`](MathematicalPhysics.lean), which
 imports every module below.
 
 ```
@@ -80,13 +87,19 @@ Convergence/
 
 ## Build
 
-From the repository root:
+Lean 4.33.1 (installed by `elan` from [`lean-toolchain`](lean-toolchain)) and Mathlib
+`v4.33.1`, which is the only dependency. From the repository root:
 
 ```bash
-lake build MathematicalPhysics             # this library alone
-lake build MathematicalPhysics.TraceClass.Polar
+lake exe cache get                                # Mathlib's prebuilt artifacts
+lake build                                        # the whole library
+lake build MathematicalPhysics.TraceClass.Polar   # one module
 lake env lean MathematicalPhysics/TraceClass/Polar.lean
+lake env lean scripts/Axioms.lean                 # the axiom check that CI runs
 ```
+
+The build is green with no warnings. [`.github/workflows/build.yml`](.github/workflows/build.yml)
+runs exactly this on every push.
 
 ## Status
 
@@ -109,8 +122,8 @@ Quot.sound`.
   subspace: `QuantumMarkovSemigroup.harris_exponential`, `tendsto_of_harris`,
   `exists_limit_of_tendsto_mass`.
 
-Design notes are in [`../docs/DESIGN_CHOICES.md`](../docs/DESIGN_CHOICES.md) and
-[`../docs/AUDIT_OperatorSemigroup.md`](../docs/AUDIT_OperatorSemigroup.md).
+Design notes are in [`docs/DESIGN_CHOICES.md`](docs/DESIGN_CHOICES.md) and
+[`docs/AUDIT_OperatorSemigroup.md`](docs/AUDIT_OperatorSemigroup.md).
 
 ## Upstreaming
 

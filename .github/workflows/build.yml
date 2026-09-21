@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and check the axioms
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Installs the toolchain named in `lean-toolchain`, fetches Mathlib's prebuilt
+      # artifacts with `lake exe cache get` (`use-mathlib-cache`), then runs `lake build`.
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+
+      # The headline theorems must depend on nothing beyond the three axioms of Lean's
+      # standard library.  Any other axiom -- and any error, which changes the shape of
+      # the output -- fails the job.
+      - name: '#print axioms of the headline theorems'
+        run: |
+          set -o pipefail
+          raw="${RUNNER_TEMP:-/tmp}/axioms.txt"
+          flat="${RUNNER_TEMP:-/tmp}/axioms.flat"
+          lake env lean scripts/Axioms.lean 2>&1 | tee "$raw"
+          # `#print axioms` wraps long lines; fold the output back to one line per theorem
+          tr '\n' ' ' < "$raw" | tr -s ' ' | sed -e 's/\] /]\n/g' -e 's/ *$//' \
+            | sed '/^$/d' > "$flat"
+          cat "$flat"
+          pat="^'[^']+' depends on axioms: \[propext, Classical\.choice, Quot\.sound\]$"
+          test "$(grep -cE "$pat" "$flat")" -eq 3
+          ! grep -vE "$pat" "$flat"
