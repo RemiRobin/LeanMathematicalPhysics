@@ -10,12 +10,12 @@ import Mathlib.Topology.Algebra.Module.LinearPMap
 /-!
 # Weighted Banach spaces
 
-This file formalises Definition 2.1 and Lemma 2.2 of Gondolf–Möbus–Rouzé,
-*Energy preserving evolutions over Bosonic systems* (arXiv:2307.13801).
+This file develops the **weighted Banach spaces** `D(W)`; they are used by the bosonic
+library, where `W` is a power of the number operator.
 
 Given a Banach space `X` and an *unbounded* operator `W` on `X` with domain `D(W)` which is a
 bijection from `D(W)` onto `X`, the **weighted space** is `D(W)` equipped with the norm
-`‖x‖_W := ‖W x‖`. Lemma 2.2 says that this is again a Banach space, and that `‖·‖_W` is
+`‖x‖_W := ‖W x‖`. The basic fact is that this is again a Banach space, and that `‖·‖_W` is
 equivalent to the graph norm `‖x‖ + ‖W x‖` of `W`.
 
 ## Choice of formulation
@@ -82,7 +82,7 @@ variable {𝕜 : Type*} {X : Type*} [NontriviallyNormedField 𝕜] [NormedAddCom
 The datum is an injective bounded operator `inv : X →L[𝕜] X`, to be thought of as `W⁻¹`. The
 associated (generally unbounded) weight `W` is the inverse bijection from `D(W) = range inv` onto
 `X`; see the module docstring for why this is equivalent to, and more workable than, the
-description in Definition 2.1 of arXiv:2307.13801. -/
+usual description of a weighted space by an unbounded `W`. -/
 structure Weight (𝕜 : Type*) (X : Type*) [NontriviallyNormedField 𝕜] [NormedAddCommGroup X]
     [NormedSpace 𝕜 X] where
   /-- The inverse `W⁻¹`, a bounded operator on all of `X`. -/

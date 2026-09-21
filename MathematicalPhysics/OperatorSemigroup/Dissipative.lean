@@ -16,9 +16,8 @@ themselves are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`, and th
 criterion in `MathematicalPhysics.OperatorSemigroup.Hilbert`; both sit above this file in the
 import graph.  Nothing here or downstream is `sorry`.
 
-The formulations follow Section 2.3 of Gondolf–Möbus–Rouzé, *Energy preserving evolutions
-over Bosonic systems* (Quantum **8**, 1551 (2024), arXiv:2307.13801), since that is the
-target application.  In particular everything is stated in the `ω`-quasi form rather than
+The formulations are the ones the bosonic library needs, since that is the target
+application.  In particular everything is stated in the `ω`-quasi form rather than
 the contraction form: the Lindblad generators of interest are dissipative only after
 subtracting a growth rate `ω`, so the contraction-only versions of these theorems would be
 useless here.

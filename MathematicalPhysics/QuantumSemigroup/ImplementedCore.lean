@@ -19,9 +19,8 @@ explicitly.  What one can identify is a **core**:
 `D₀ = span { |u⟩⟨v| : u, v ∈ D(A) }`,
 
 on which the generator acts by the product rule `|u⟩⟨v| ↦ |A u⟩⟨v| + |u⟩⟨A v|`, i.e. formally
-`x ↦ A x + x A⋆`.  This is the general-semigroup fact behind step 2 of Lemma 3.2 of
-Gondolf–Möbus–Rouzé, *Energy preserving evolutions over Bosonic systems* (arXiv:2307.13801),
-where it is quoted from Davies.  There is nothing bosonic about it.
+`x ↦ A x + x A⋆`.  This is the general-semigroup fact (due to Davies) behind the core used
+by the bosonic library.  There is nothing bosonic about it.
 
 ## Main definitions
 
@@ -41,7 +40,7 @@ where it is quoted from Davies.  There is nothing bosonic about it.
   `|u⟩⟨v| ↦ |A u⟩⟨v| + |u⟩⟨A v|`.
 * `C0Semigroup.exists_seq_tendsto_generator_implemented` — the sequential form.
 
-The paper's own form of the core uses the resolvent `R = R(lam, A)` (here the Laplace transform
+A second form of the core uses the resolvent `R = R(lam, A)` (here the Laplace transform
 `C0Semigroup.laplace`) instead of `D(A)`:
 
 * `C0Semigroup.sandwichLaplaceRange` — the subspace `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }`.
@@ -51,8 +50,8 @@ The paper's own form of the core uses the resolvent `R = R(lam, A)` (here the La
 
 Finally, this is the first file that sees both `C0Semigroup.laplace` and the positive cone of
 `𝓢¹(H)`, so it is also where `C0Semigroup.isPositivityPreserving_laplace` lives — the resolvent
-of a positivity-preserving semigroup on `𝓢¹(H)` preserves positivity, Equation (32) of the
-paper.  (`QuantumSemigroup/Basic.lean`, the natural home, does not reach
+of a positivity-preserving semigroup on `𝓢¹(H)` preserves positivity.
+(`QuantumSemigroup/Basic.lean`, the natural home, does not reach
 `OperatorSemigroup/Laplace.lean`, and importing the whole generation theory there would make
 `Bosonic/Fock/Embed.lean` and everything above it depend on it.)
 
@@ -186,8 +185,8 @@ theorem implemented_apply_mem_genRankOneSpan (b : HilbertBasis ι ℂ H) {t : �
 implemented semigroup.**
 
 This is Engel–Nagel II.1.7 (`C0Semigroup.hasCore_of_invariant`) applied to `Φ`: `D₀` sits in the
-domain, is dense, and is invariant.  It is the statement quoted from Davies in step 2 of Lemma
-3.2 of Gondolf–Möbus–Rouzé. -/
+domain, is dense, and is invariant.  It is the statement quoted from Davies that the bosonic
+library uses. -/
 theorem hasCore_generator_implemented (b : HilbertBasis ι ℂ H) :
     (P.implemented b).generator.HasCore P.genRankOneSpan :=
   hasCore_of_invariant (genRankOneSpan_le_genDomain b) (dense_genRankOneSpan b)
@@ -295,8 +294,8 @@ theorem hasGeneratorAt_laplaceGen (hT : P.HasExpBound Mb wb) (hlam : wb < lam) (
 
 variable (P)
 
-/-- The bounded operator `x ↦ R(lam) x R(lam)⋆` on `𝓢¹(H)`; its range is the subspace `D₁` of
-step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé. -/
+/-- The bounded operator `x ↦ R(lam) x R(lam)⋆` on `𝓢¹(H)`; its range is the resolvent form
+`D₁` of the core, the one the bosonic library uses. -/
 noncomputable def sandwichLaplace (hT : P.HasExpBound Mb wb) (hlam : wb < lam) :
     TraceClassOp H →L[ℂ] TraceClassOp H :=
   TraceClassOp.sandwich (laplace hT hlam) (star (laplace hT hlam))
@@ -421,12 +420,13 @@ theorem implemented_apply_mem_sandwichLaplaceRange (b : HilbertBasis ι ℂ H)
   change P.sandwichLaplace hT hlam (P.implemented b t x) = P.implemented b t _
   exact (implemented_sandwichLaplace b hT hlam ht x).symm
 
-/-- **The paper's core.**  `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }` is a core for the generator of the
+/-- **The resolvent form of the core.**  `D₁ = { R x R⋆ : x ∈ 𝓢¹(H) }` is a core for the
+generator of the
 implemented semigroup, and on it the generator is the *bounded* expression
 `R x R⋆ ↦ (lam R - 1) x R⋆ + R x (lam R - 1)⋆`
 (`C0Semigroup.hasGeneratorAt_implemented_sandwichLaplace`).
 
-This is the statement of step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé. -/
+This is the form of the core that the bosonic library uses. -/
 theorem hasCore_sandwichLaplaceRange (b : HilbertBasis ι ℂ H) (hT : P.HasExpBound Mb wb)
     (hlam : wb < lam) :
     (P.implemented b).generator.HasCore (P.sandwichLaplaceRange hT hlam) :=
@@ -442,8 +442,8 @@ open MeasureTheory
 open scoped ComplexOrder
 
 /-- **The resolvent of a positivity-preserving `C₀`-semigroup on `𝓢¹(H)` preserves
-positivity.**  This is Equation (32) of Gondolf–Möbus–Rouzé: `R(λ) x = ∫₀^∞ e^{-λ s} Φ_s x ds`
-is a Bochner integral of positive operators, so `TraceClassOp.nonneg_toCLM_integral` applies. -/
+positivity.**  Indeed `R(λ) x = ∫₀^∞ e^{-λ s} Φ_s x ds` is a Bochner integral of positive
+operators, so `TraceClassOp.nonneg_toCLM_integral` applies.  (Used by the bosonic library.) -/
 theorem isPositivityPreserving_laplace {T : C0Semigroup ℂ (TraceClassOp H)} {M w lam : ℝ}
     (hT : T.HasExpBound M w) (hlam : w < lam)
     (hpos : ∀ t : ℝ, 0 ≤ t → IsPositivityPreserving (T t)) :

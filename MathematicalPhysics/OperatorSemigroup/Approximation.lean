@@ -8,10 +8,10 @@ import MathematicalPhysics.OperatorSemigroup.Laplace
 /-!
 # Passing the Lumer–Phillips hypotheses to a limit of operators
 
-This file formalises the mechanism behind Lemma E.5 (the "Approximation Lemma") of
-Gondolf–Möbus–Rouzé, *Energy preserving evolutions over Bosonic systems*
-(Quantum **8**, 1551 (2024), arXiv:2307.13801).  It is the device by which the paper passes
-to the limit `ε → 0` in Lemma 3.4 and `δ → 1` in Theorem 3.1.
+This file formalises an **approximation lemma** for the Lumer–Phillips hypotheses: they
+survive a limit of operators, provided the limit is taken in a smaller space.  It is the
+device by which the bosonic library passes to the limit in its two regularisation
+parameters, `ε → 0` and `δ → 1`.
 
 ## The situation
 

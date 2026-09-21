@@ -9,10 +9,10 @@ import Mathlib.Analysis.Normed.Operator.Compact.Basic
 /-!
 # Compact embeddings of weighted spaces
 
-This file formalises Definition 2.3 and Lemma 2.4 of Gondolf–Möbus–Rouzé,
-*Energy preserving evolutions over Bosonic systems* (arXiv:2307.13801).
+This file develops the **compact embeddings** of the weighted spaces of
+`MathematicalPhysics.Weighted.Basic`; they are used by the bosonic library.
 
-Definition 2.3 says that a normed space `X₁` is **compactly embedded** in `X₂`, written
+A normed space `X₁` is **compactly embedded** in `X₂`, written
 `X₁ ⋐ X₂`, when `X₁ ⊆ X₂`, the inclusion is bounded, and bounded subsets of `X₁` are relatively
 compact in `X₂`. We phrase the inclusion as an arbitrary injective linear map `ι : X₁ →ₗ[𝕜] X₂`,
 which is the usual way to say "`X₁ ⊆ X₂`" without demanding a literal subset relation.

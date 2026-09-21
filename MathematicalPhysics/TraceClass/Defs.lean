@@ -27,8 +27,8 @@ The trace of a general trace-class operator requires more: to know that `∑ᵢ 
 converges absolutely one factors `T = U|T|` through a partial isometry, and **Mathlib has no
 polar decomposition for bounded operators**.  The positive case avoids that entirely.
 
-This is not a detour.  Assumption 2 of Gondolf–Möbus–Rouzé — the moment bound
-`tr[𝓛(x)(N+1)^{k/2}] ≤ ω tr[x(N+1)^{k/2}]` — is stated *only for positive semi-definite* `x`,
+This is not a detour.  The moment bound the bosonic library assumes,
+`tr[𝓛(x)(N+1)^{k/2}] ≤ ω tr[x(N+1)^{k/2}]`, is stated *only for positive semi-definite* `x`,
 and density operators are positive by definition.  So the positive trace is exactly what the
 bosonic generation theorem needs.
 
