@@ -18,9 +18,8 @@ Given a `C₀`-semigroup `P` on a Hilbert space `H`, conjugation by it,
 is a `C₀`-semigroup on the trace class `𝓢¹(H)`.  This is the Schrödinger-picture evolution
 of a density operator under a (possibly non-unitary) dynamics on vectors: for unitary `P` it
 is the von Neumann equation, and for a contraction semigroup it is the "no-jump" part of an
-open-system evolution.  It is step 2 of Lemma 3.2 of Gondolf–Möbus–Rouzé,
-*Energy preserving evolutions over Bosonic systems* (arXiv:2307.13801), but there is nothing
-bosonic about it.
+open-system evolution.  It is the "no-jump" half of the generation theorem used by the
+bosonic library, but there is nothing bosonic about it.
 
 ## The one piece of analysis
 

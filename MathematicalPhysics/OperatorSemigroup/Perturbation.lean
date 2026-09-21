@@ -17,10 +17,9 @@ Let `X` be a Banach space, `D ⊆ X` a dense subspace, and `C B : D →ₗ[𝕜]
 2. `B` is **small relative to `C`**, `‖B x‖ ≤ q ‖C x‖` with `0 ≤ q < 1`.
 
 Then `T := C - B` is again bounded below, `m(1-q) ‖x‖ ≤ ‖T x‖`, and — this is the point — it
-**still has dense range**.  This is the abstract content of "Proof of step 1" of Lemma 3.3 of
-Gondolf–Möbus–Rouzé, *Energy preserving evolutions over Bosonic systems*
-(Quantum **8**, 1551 (2024), arXiv:2307.13801), where `C = λ - 𝓘_{d,ε}` is the regularised
-resolvent of Lemma E.1 and `B = 𝓖₀` is the drift.
+**still has dense range**.  This is the abstract content of the range condition the bosonic
+library needs on its Sobolev spaces, where `C = λ - 𝓘_{d,ε}` is a regularised resolvent and
+`B = 𝓖₀` is the drift.
 
 ## The mechanism
 

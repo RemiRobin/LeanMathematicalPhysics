@@ -21,6 +21,12 @@ converges absolutely and defines a bounded operator with `‖R(lam)‖ ≤ M / (
 of Hille–Yosida that is *easy* — it goes from the semigroup to the resolvent — and it is what
 closes the remaining gaps of `OperatorSemigroup.Dissipative`.
 
+Hille–Yosida and Lumer–Phillips are classical (Engel–Nagel, Pazy).  The numbering used below
+(Theorems 2.5 and 2.7) is that of Gondolf, Möbus, Rouzé, *Energy preserving evolutions over
+Bosonic systems*, Quantum **8**, 1551 (2024),
+[arXiv:2307.13801](https://arxiv.org/abs/2307.13801), cited as **[GMR]**, whose Section 2
+collects these standard semigroup facts.
+
 ## Main definitions
 
 * `C0Semigroup.HasExpBound` — the growth bound `‖T t‖ ≤ M exp (w t)`, bundled.

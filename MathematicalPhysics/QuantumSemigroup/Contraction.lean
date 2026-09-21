@@ -46,7 +46,7 @@ The proof is the duality `(𝓢¹(H))⋆ = ℬ(H)` of `TraceClass/Duality.lean`:
 
 2-positivity of `Ψ⋆` is not a formality, but it is automatic for anything of Kraus form
 `x ↦ ∑ A x A⋆` and for the weak integrals of such that resolvents of implemented semigroups
-are (`Bosonic/SharpResolvent.lean`), and `TraceClass/Duality.lean` shows it is preserved by
+are (`Bosonic/GKSL/SharpResolvent.lean`), and `TraceClass/Duality.lean` shows it is preserved by
 composition, sums, nonnegative scalars, iterates and norm-convergent series — so it survives a
 Neumann perturbation series.
 

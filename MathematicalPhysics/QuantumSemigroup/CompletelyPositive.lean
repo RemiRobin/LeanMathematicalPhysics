@@ -14,6 +14,11 @@ send states to states and yet fail to do so when the system is enlarged by an in
 The condition that survives an ancilla is **complete positivity**: for every `n`, the
 amplification `Φ ⊗ id_n` is again positivity preserving.
 
+**[RRS]** below is R. Robin, P. Rouchon, L.-A. Sellem, *Convergence of bipartite open quantum
+systems stabilized by reservoir engineering*,
+[arXiv:2311.10037](https://arxiv.org/abs/2311.10037), whose Definition 1 states complete
+positivity in the Stinespring form.
+
 ## The definition used here
 
 The amplification is not available directly — the repository has no tensor product of Hilbert
