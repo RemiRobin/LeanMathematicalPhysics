@@ -16,11 +16,14 @@ themselves are proved in `MathematicalPhysics.OperatorSemigroup.Laplace`, and th
 criterion in `MathematicalPhysics.OperatorSemigroup.Hilbert`; both sit above this file in the
 import graph.  Nothing here or downstream is `sorry`.
 
-The formulations are the ones the bosonic library needs, since that is the target
-application.  In particular everything is stated in the `ω`-quasi form rather than
-the contraction form: the Lindblad generators of interest are dissipative only after
-subtracting a growth rate `ω`, so the contraction-only versions of these theorems would be
-useless here.
+The classical statements are in Engel–Nagel and in Pazy.  The numbering used below
+(Definition 2.6, Theorems 2.5 and 2.7, Proposition 2.8) and the `ω`-quasi formulations follow
+Section 2.3 of Gondolf, Möbus, Rouzé, *Energy preserving evolutions over Bosonic systems*,
+Quantum **8**, 1551 (2024), [arXiv:2307.13801](https://arxiv.org/abs/2307.13801), cited as
+**[GMR]**, which is the target application.  In particular everything is stated in the
+`ω`-quasi form rather than the contraction form: the Lindblad generators of interest are
+dissipative only after subtracting a growth rate `ω`, so the contraction-only versions of
+these theorems would be useless here.
 
 ## Main definitions
 
@@ -37,7 +40,7 @@ useless here.
 * `LinearPMap.generates_of_adjoint_quasiDissipative` — Proposition 2.8, the Hilbert-space
   criterion actually used to generate the bosonic semigroups.  Proved in
   `MathematicalPhysics.OperatorSemigroup.Hilbert`, in two forms: one concluding about `A.closure`,
-  which is the paper's statement exactly as printed, and one concluding about `A` itself, which
+  which is [GMR]'s statement exactly as printed, and one concluding about `A` itself, which
   buys that at the price of an `IsClosed` hypothesis.
 
 Theorems 2.5 (`LinearPMap.hille_yosida`) and 2.7 (`LinearPMap.lumer_phillips`), and

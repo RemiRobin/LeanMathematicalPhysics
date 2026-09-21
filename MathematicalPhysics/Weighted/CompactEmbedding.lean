@@ -12,6 +12,11 @@ import Mathlib.Analysis.Normed.Operator.Compact.Basic
 This file develops the **compact embeddings** of the weighted spaces of
 `MathematicalPhysics.Weighted.Basic`; they are used by the bosonic library.
 
+Numbered references below (Definition 2.3, Lemma 2.4) are to Gondolf, Möbus, Rouzé, *Energy
+preserving evolutions over Bosonic systems*, Quantum **8**, 1551 (2024),
+[arXiv:2307.13801](https://arxiv.org/abs/2307.13801), cited as **[GMR]**, whose Section 2
+collects these standard facts about weighted spaces.
+
 A normed space `X₁` is **compactly embedded** in `X₂`, written
 `X₁ ⋐ X₂`, when `X₁ ⊆ X₂`, the inclusion is bounded, and bounded subsets of `X₁` are relatively
 compact in `X₂`. We phrase the inclusion as an arbitrary injective linear map `ι : X₁ →ₗ[𝕜] X₂`,
@@ -53,7 +58,7 @@ variable {𝕜 : Type*} {X₁ : Type*} {X₂ : Type*} [NontriviallyNormedField �
 /-- **Definition 2.3**: the compact embedding relation `X₁ ⋐ X₂`.
 
 The inclusion `X₁ ⊆ X₂` is modelled by an injective linear map `ι`. The three clauses are exactly
-those of the paper: `ι` realises `X₁` as a subspace of `X₂`, it is bounded, and it carries bounded
+those of [GMR]: `ι` realises `X₁` as a subspace of `X₂`, it is bounded, and it carries bounded
 sets to relatively compact sets. -/
 structure IsCompactEmbedding (ι : X₁ →ₗ[𝕜] X₂) : Prop where
   /-- `X₁` really sits inside `X₂`. -/
@@ -68,7 +73,7 @@ structure IsCompactEmbedding (ι : X₁ →ₗ[𝕜] X₂) : Prop where
 In one direction, applying the precompactness clause to the closed unit ball gives compactness of
 the operator. In the other, a compact operator is automatically continuous
 (`IsCompactOperator.continuous`), hence bounded, and it maps bounded — equivalently von Neumann
-bounded — sets to relatively compact sets. So the boundedness clause of the paper is redundant;
+bounded — sets to relatively compact sets. So the boundedness clause of [GMR] is redundant;
 we keep it because it is part of the definition being formalised. -/
 theorem isCompactEmbedding_iff (ι : X₁ →ₗ[𝕜] X₂) :
     IsCompactEmbedding ι ↔ Function.Injective ι ∧ IsCompactOperator ι := by

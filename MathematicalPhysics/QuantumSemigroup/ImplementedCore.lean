@@ -268,7 +268,7 @@ theorem hasGeneratorAt_of_forall_mkRankOne (b : HilbertBasis ι ℂ H)
     rw [← hclosed.closure_eq, hdense.closure_eq]
   exact Set.eq_univ_iff_forall.mp huniv x
 
-/-! ### The paper's form of the core: the range of `x ↦ R x R⋆` -/
+/-! ### The resolvent form of the core: the range of `x ↦ R x R⋆` -/
 
 variable (P : C0Semigroup ℂ H)
 variable {Mb wb lam : ℝ}

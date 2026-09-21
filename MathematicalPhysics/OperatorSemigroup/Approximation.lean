@@ -13,6 +13,11 @@ survive a limit of operators, provided the limit is taken in a smaller space.  I
 device by which the bosonic library passes to the limit in its two regularisation
 parameters, `ε → 0` and `δ → 1`.
 
+It is **Lemma E.5** (the "Approximation Lemma") of Gondolf, Möbus, Rouzé, *Energy preserving
+evolutions over Bosonic systems*, Quantum **8**, 1551 (2024),
+[arXiv:2307.13801](https://arxiv.org/abs/2307.13801), cited as **[GMR]**, whose Appendix E
+collects these auxiliary semigroup facts; the numbered references below are to it.
+
 ## The situation
 
 Two normed spaces `X₁ ⊆ X₂` — in the application `X₁ = W^{k+4d,1}` and `X₂ = W^{k,1}`, with the
@@ -25,7 +30,7 @@ dense range there and each `Aₙ` is quasi-dissipative there.  The conclusion wa
 
 ## Why there is no compactness here
 
-The proof printed in the paper extracts a subsequence `yₙ` that converges in `W^{k,1}`, using the
+The proof printed in [GMR] extracts a subsequence `yₙ` that converges in `W^{k,1}`, using the
 compact embedding `W^{k+4d,1} ⋐ W^{k,1}` (`Weighted.IsCompactEmbedding`) to do so.  **That step is
 not needed for the conclusion.**  What is being proved is that the closure of the range of
 `lam - A` contains the dense set `Tf`; for that one only needs `(lam - A) xₙ → ξ`, and the
@@ -39,7 +44,7 @@ What *is* needed, and is all that is needed, is:
 * a **relative convergence** `‖ι (A x - Aₙ x)‖ ≤ ηₙ ‖x‖` with `ηₙ → 0` — the error of
   `A - Aₙ` measured in the big space, controlled by the small-space norm.
 
-Both are immediate in the application: the second is the paper's own estimate
+Both are immediate in the application: the second is [GMR]'s own estimate
 `‖(A - Aₙ) x‖_{W^{k,1}} ≤ (∑ᵢ cᵢ |aᵢ - aᵢ,ₙ|) ‖x‖_{W^{k+4d,1}}`.
 
 ## Main definitions
@@ -91,7 +96,7 @@ If, in the small space `X₁`,
 
 and `ι '' D` is dense in the big space `X₂`, then `ι ∘ (lam - A)` has dense range in `X₂`.
 
-The proof is the paper's.  Fix `ξ ∈ D`; since `ι '' D` is dense it is enough to reach `ι ξ`.
+The proof is [GMR]'s.  Fix `ξ ∈ D`; since `ι '' D` is dense it is enough to reach `ι ξ`.
 Dense range of `lam - Aₙ` gives `xₙ ∈ D` with `‖(lam - Aₙ) xₙ - ξ‖_{X₁} < 1/(n+1)`; the uniform
 bound then pins `‖xₙ‖_{X₁} ≤ |M| (‖ξ‖ + 1)`, and
 

@@ -13,6 +13,11 @@ import Mathlib.Topology.Algebra.Module.LinearPMap
 This file develops the **weighted Banach spaces** `D(W)`; they are used by the bosonic
 library, where `W` is a power of the number operator.
 
+Numbered references below (Definition 2.1, Lemma 2.2) are to Gondolf, Möbus, Rouzé, *Energy
+preserving evolutions over Bosonic systems*, Quantum **8**, 1551 (2024),
+[arXiv:2307.13801](https://arxiv.org/abs/2307.13801), cited as **[GMR]**, whose Section 2
+collects these standard facts about weighted spaces.
+
 Given a Banach space `X` and an *unbounded* operator `W` on `X` with domain `D(W)` which is a
 bijection from `D(W)` onto `X`, the **weighted space** is `D(W)` equipped with the norm
 `‖x‖_W := ‖W x‖`. The basic fact is that this is again a Banach space, and that `‖·‖_W` is
@@ -20,7 +25,7 @@ equivalent to the graph norm `‖x‖ + ‖W x‖` of `W`.
 
 ## Choice of formulation
 
-The paper takes `W` to be an unbounded operator which is invertible, and invokes the closed graph
+[GMR] takes `W` to be an unbounded operator which is invertible, and invokes the closed graph
 theorem to see that `W⁻¹` is bounded. Formalising that literally (say with `LinearPMap`) means
 carrying around a partially defined map together with a bijectivity statement, and reproving the
 closed graph theorem step before anything else can be said.
@@ -53,7 +58,7 @@ operator, and `Weight.ofPMap` goes back.
   bounded operator on the weighted space.
 * `Weighted.Weight.opNormWW W P hP`: the norm `‖P‖_{W→W}` of such an operator.
 * `Weighted.Weight.toPMap W`, `Weighted.Weight.ofPMap`: the translation to and from Mathlib's
-  unbounded operators (`LinearPMap`), i.e. the formulation used in the paper.
+  unbounded operators (`LinearPMap`), i.e. the formulation used in [GMR].
 
 ## Main results
 
@@ -63,8 +68,8 @@ operator, and `Weight.ofPMap` goes back.
   graph norm are equivalent, with the explicit constant `1 + ‖W⁻¹‖` (Lemma 2.2).
 * `Weighted.Weight.continuous_restrictₗ`: a bounded operator on `X` preserving `D(W)` is
   automatically bounded for `‖·‖_W`; this is a closed graph argument.
-* `Weighted.Weight.toPMap_isClosed`: the unbounded operator attached to a weight is closed, as the
-  paper's `W` is assumed to be.
+* `Weighted.Weight.toPMap_isClosed`: the unbounded operator attached to a weight is closed, as
+  [GMR]'s `W` is assumed to be.
 
 ## Notation
 
