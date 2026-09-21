@@ -634,7 +634,7 @@ This is the `M = 1` (quasi-contractive) form of the theorem: the semigroup it pr
 `‖T t‖ ≤ exp (ω * t)`, and correspondingly only the first power of the resolvent is controlled.
 The general Feller–Miyadera–Phillips statement, which allows `‖T t‖ ≤ M * exp (ω * t)` with
 `M > 1` at the price of bounding every power `‖(lam - A)⁻¹ ^ n‖ ≤ M * (lam - ω) ^ (-n)`, is not
-formalised here; `HasExpBound` in this file records the `M = 1` bound that is used throughout. -/
+formalised here. `HasExpBound` allows arbitrary `M`; this generation theorem uses `M = 1`. -/
 theorem hille_yosida {A : E →ₗ.[𝕜] E} {ω : ℝ} :
     (∃ T : C0Semigroup 𝕜 E, T.IsQuasiContraction ω ∧ T.generator = A) ↔
       A.IsClosed ∧ Dense (A.domain : Set E) ∧

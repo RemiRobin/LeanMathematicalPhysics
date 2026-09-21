@@ -390,6 +390,7 @@ noncomputable def implementedMarkov (b : HilbertBasis ι ℂ H)
   toC0Semigroup := P.implemented b
   isPositivityPreserving' t _ := P.isPositivityPreserving_implemented b t
   isTracePreserving' t ht := P.isTracePreserving_implemented b (hP t ht)
+  isCompletelyPositive' t _ := TraceClassOp.isCompletelyPositive_sandwich_star (P t)
 
 @[simp] theorem implementedMarkov_apply (b : HilbertBasis ι ℂ H)
     (hP : ∀ t : ℝ, 0 ≤ t → star (P t) * P t = 1) (t : ℝ) :

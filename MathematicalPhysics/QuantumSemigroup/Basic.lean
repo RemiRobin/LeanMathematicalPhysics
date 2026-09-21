@@ -51,7 +51,7 @@ famously *not* `‖·‖`-continuous.  The trace norm is what makes the second b
   the unit sphere of `𝓢¹(H)`.
 * `IsPositivityPreserving.norm_apply_of_nonneg` and
   `IsPositivityPreserving.isDensityOperator_apply` — a positivity- and trace-preserving map
-  is isometric on the positive cone, and maps states to states.
+  is norm-preserving on positive elements, and maps states to states.
 
 ## What is deliberately absent
 
@@ -314,9 +314,9 @@ theorem of_tendsto {l : Filter ι} [l.NeBot] {Φ : ι → TraceClassOp H →L[�
 
 end IsTraceNormContracting
 
-/-! ### Positive trace-preserving maps are isometric on the positive cone -/
+/-! ### Positive trace-preserving maps are norm-preserving on positive elements -/
 
-/-- **A positivity- and trace-preserving map is isometric on the positive cone.**
+/-- **A positivity- and trace-preserving map is norm-preserving on positive elements.**
 
 For `T ≥ 0` the trace norm *is* the trace (`TraceClassOp.trace_eq_norm_of_nonneg`), so
 preserving the trace of a positive operator whose image is again positive means preserving

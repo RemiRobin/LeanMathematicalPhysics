@@ -11,7 +11,7 @@ import MathematicalPhysics.QuantumSemigroup.Basic
 # A positive trace-preserving map contracts the trace norm
 
 `QuantumSemigroup/Basic.lean` proves that a positivity- and trace-preserving `Φ` on `𝓢¹(H)` is
-*isometric on the positive cone* (`IsPositivityPreserving.norm_apply_of_nonneg`).  With the
+*norm-preserving on positive elements* (`IsPositivityPreserving.norm_apply_of_nonneg`).  With the
 Jordan decomposition of `TraceClass/Jordan.lean` that upgrades to a genuine norm bound off the
 cone:
 
@@ -29,10 +29,12 @@ the two middle equalities being exactly positivity preservation (which makes `�
 agree on the images) and trace preservation.  The general bound then comes from the Cartesian
 decomposition `T = A + i B` and `‖A‖₁, ‖B‖₁ ≤ ‖T‖₁`.
 
-## The sharp statement, and when the constant `2` is unavoidable
+## The sharp statement and the proof implemented here
 
-**With 2-positivity of the dual map the constant is `1`, and that is the statement of
-record**: `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` says that if the
+**The sharp constant is `1` for every positive trace-preserving map.** This follows
+from duality and the positive-map norm theorem (a consequence of Russo–Dye). That general
+proof is not formalised here. The implemented sufficient condition is 2-positivity of
+the dual map: `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` says that if the
 Heisenberg-picture map `Ψ⋆` of `Ψ : 𝓢¹(H) →L 𝓢¹(H)` is 2-positive
 (`OperatorPositiveMap.IsTwoPositive`) and `‖Ψ T‖₁ ≤ c ‖T‖₁` holds on the **positive cone**,
 then `‖Ψ‖ ≤ c` on all of the complex `𝓢¹(H)` — *same constant, no factor `2`*.  It needs no
@@ -82,7 +84,7 @@ variable {Φ : TraceClassOp H →L[ℂ] TraceClassOp H}
 /-- **A positivity- and trace-preserving map contracts the trace norm of a self-adjoint
 element.**
 
-`T = T₊ - T₋` with both parts positive, and on the positive cone `Φ` is isometric
+`T = T₊ - T₋` with both parts positive, and on positive elements `Φ` preserves the norm
 (`norm_apply_of_nonneg`); so the triangle inequality gives
 `‖Φ T‖₁ ≤ ‖T₊‖₁ + ‖T₋‖₁`, which is `‖T‖₁` exactly — no loss — by
 `TraceClassOp.norm_eq_norm_posPart_add_norm_negPart`. -/
@@ -113,7 +115,8 @@ theorem trace_posPart_add_trace_negPart_apply (htr : IsTracePreserving Φ)
 
 Split `T = A + i B` into self-adjoint parts (`realPart_add_I_smul_imaginaryPart`),
 each of trace norm at most `‖T‖₁`, and apply the self-adjoint bound to each.  The constant `2`
-is what this argument costs; see the module docstring for why `1` needs 2-positivity. -/
+is what this argument costs, not a limitation of positivity: the sharp bound is `1`.
+The implemented sharp proof uses the stronger sufficient hypothesis of 2-positivity. -/
 theorem norm_apply_le_two_mul (hpos : IsPositivityPreserving Φ) (htr : IsTracePreserving Φ)
     (T : TraceClassOp H) : ‖Φ T‖ ≤ 2 * ‖T‖ := by
   set A : TraceClassOp H := (realPart T : TraceClassOp H) with hA

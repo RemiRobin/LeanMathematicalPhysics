@@ -3,7 +3,7 @@ Copyright (c) 2026 Rémi Robin. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Rémi Robin
 -/
-import MathematicalPhysics.QuantumSemigroup.Markov
+import MathematicalPhysics.QuantumSemigroup.Basic
 import MathematicalPhysics.TraceClass.Duality
 
 /-!
@@ -73,9 +73,6 @@ basis.  The `n = 2` case is `OperatorPositiveMap.IsTwoPositive (dualMapL b Φ)`,
   `0 ≤ ∑ᵢⱼ ⟪xᵢ, Φ⋆(Aᵢ⋆Aⱼ) xⱼ⟫` of [RRS] Definition 1.
 * `IsCompletelyPositive.isTwoPositive_dualMapL` — `Φ⋆` is 2-positive, so the results of
   `QuantumSemigroup/PositiveNorm.lean` apply to a completely positive map.
-* `QuantumMarkovSemigroup.isCompletelyPositive_of_tendsto` — a quantum Markov semigroup whose
-  operators are strong limits of completely positive maps is completely positive.  This is the
-  shape in which every construction in this repository produces its semigroup.
 -/
 
 open scoped InnerProductSpace NNReal ENNReal ComplexOrder
@@ -495,22 +492,3 @@ theorem isTwoPositive_dualMapL (hΦ : IsCompletelyPositive Φ) (b : HilbertBasis
   ring
 
 end IsCompletelyPositive
-
-/-! ### Quantum Markov semigroups -/
-
-namespace QuantumMarkovSemigroup
-
-/-- **A quantum Markov semigroup that is a strong limit of completely positive maps is
-completely positive.**
-
-Every construction of a quantum Markov semigroup in this repository — Trotter products, Fock
-truncation and Trotter–Kato — produces `P t` as such a limit, and this is the form in which
-complete positivity is transported to it. -/
-theorem isCompletelyPositive_of_tendsto {α : Type*} {l : Filter α} [l.NeBot]
-    (P : QuantumMarkovSemigroup H) {t : ℝ}
-    {Φ : α → TraceClassOp H →L[ℂ] TraceClassOp H}
-    (hconv : ∀ T, Tendsto (fun m => Φ m T) l (𝓝 (P t T)))
-    (hcp : ∀ᶠ m in l, IsCompletelyPositive (Φ m)) : IsCompletelyPositive (P t) :=
-  IsCompletelyPositive.of_tendsto hconv hcp
-
-end QuantumMarkovSemigroup

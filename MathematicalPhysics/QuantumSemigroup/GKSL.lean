@@ -396,8 +396,8 @@ theorem isTracePreserving_gkslSemigroup {K : ℕ} (Hm : H →L[ℂ] H) (L : Fin 
 
 /-- **The GKSL semigroup with a self-adjoint Hamiltonian is a quantum Markov semigroup.**
 
-Both structural axioms are now available: positivity preservation
-(`isPositivityPreserving_gkslSemigroup`) and trace preservation
+Complete positivity (`isCompletelyPositive_gkslSemigroup`) and trace preservation are
+now available
 (`isTracePreserving_gkslSemigroup`).  In particular a density operator evolves to a density
 operator under `exp (t 𝓛)`, by `QuantumMarkovSemigroup.isDensityOperator_apply`. -/
 noncomputable def gkslQuantumMarkovSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm : IsSelfAdjoint Hm)
@@ -405,6 +405,7 @@ noncomputable def gkslQuantumMarkovSemigroup {K : ℕ} {Hm : H →L[ℂ] H} (hHm
   toC0Semigroup := gkslSemigroup Hm L
   isPositivityPreserving' _ ht := isPositivityPreserving_gkslSemigroup hHm L ht
   isTracePreserving' t _ := isTracePreserving_gkslSemigroup Hm L t
+  isCompletelyPositive' _ ht := isCompletelyPositive_gkslSemigroup hHm L ht
 
 /-- The quantum Markov semigroup is the GKSL semigroup, operator by operator.  Deliberately
 not a `simp` lemma: it unfolds a bundled operator. -/

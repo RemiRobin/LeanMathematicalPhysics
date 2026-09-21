@@ -187,7 +187,7 @@ it, because the factor `2` in the Cartesian decomposition looked like a structur
 working over `ℂ` (`Bosonic/docs/PAPER_DIFF.md` §5). It is not. The duality `(𝒯₁)⋆ ≅ ℬ(ℋ)` together with
 "a 2-positive map on `ℬ(ℋ)` attains its norm at `1`" gives
 `TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL` — a bound on the positive cone extends to the
-whole complex trace class with the **same** constant — and the whole of Theorem 3.1 follows over
+whole complex trace class with the **same** constant — and the all-exponents version of Theorem 3.1 follows over
 `ℂ` (`Bosonic/GKSL/SharpResolvent.lean`, `SobolevComplex.lean`, `JumpTwoPositive.lean`,
 `Theorem31Steps.lean`).
 
@@ -207,17 +207,19 @@ git rather than reproving it.
 
 ### 3.6 What is deliberately not formalised
 
-* **Stein–Weiss interpolation (Theorem 2.14 / Lemma E.4).** Needed only to fill in the `k` strictly
-  between the divergent sequence `{k_r}`; the theorem is proved at each `k` where Assumption 2
-  holds, which is what the examples supply.
+* **Stein–Weiss interpolation and the sequence-based generation theorem.** Bosonic
+  defines the original moment assumption along `k_r → ∞`, but its exported generation
+  theorem requires `MomentBoundFamily`: bounds at every real `k ≥ 0`. Higher exponents
+  enter the approximation arguments. The bridge from the original assumption is not proved.
 * **Feller–Miyadera–Phillips.** Only the `M = 1` Hille–Yosida is formalised. This was the reason
   the complex space looked unreachable (§5 of `Bosonic/docs/PAPER_DIFF.md`); the duality argument reaches it
   with `M = 1`, so `FMP` is not needed and remains unformalised. Recorded in `Laplace.lean`.
-* **Trace-norm contraction with constant `1` for merely positive maps.** Left unformalised because
-  it is *false* in that generality — the sharp statement needs 2-positivity. Both are now proved:
-  the constant-`2` version for merely positive maps, and the sharp version under 2-positivity of
-  the dual (`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL`), which is what
-  `QuantumSemigroup/Contraction.lean`'s docstring previously recorded only as the correct route.
+* **Sharp trace-norm bounds for arbitrary positive maps.** A positive-cone bound
+  extends to the complex trace class with the same constant by duality and the positive-map
+  norm theorem. In particular, positive trace-preserving maps are contractions. This
+  general proof is not formalised: the library proves a factor-2 bound by decomposition
+  and the sharp bound under the stronger sufficient hypothesis of 2-positivity of the dual
+  (`TraceClassOp.opNorm_le_of_isTwoPositive_dualMapL`).
 * **Russo–Dye.** Mathlib has `CStarAlgebra.exists_sum_four_unitary` (the *span* statement) but not
   the convex-hull theorem, and Paulsen's route to it additionally needs "positive maps on
   commutative C*-algebras are completely positive", likewise absent. Not needed in the end: the

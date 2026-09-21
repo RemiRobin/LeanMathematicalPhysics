@@ -39,7 +39,10 @@ variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*} [NormedAddCommGroup E] [Normed
 /-- `A` is **`ω`-m-dissipative**: closed, densely defined, `ω`-quasi dissipative, and
 `lam - (A - ω)` has dense range for every `lam > 0`.
 
-This is exactly the hypothesis of the Lumer–Phillips theorem.  Requiring dense range for
+This uses the densely-defined convention. In general Banach spaces, m-dissipativity
+(dissipativity and surjectivity of a positive resolvent shift) need not imply a dense
+domain; `denseDomain` is an additional restriction here, appropriate for C₀ generation.
+Requiring dense range for
 *every* `lam` rather than for one is a convenience only:
 `Neumann.isMQuasiDissipative_of_dense_quasiRange` discharges it from a single `lam`, so nothing
 is lost by assuming the stronger form here. -/
