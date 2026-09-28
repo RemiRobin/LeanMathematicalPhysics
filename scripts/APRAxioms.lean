@@ -1,0 +1,42 @@
+/-
+Audit the abstract results used by the APR manuscript bridge.
+
+    lake env lean scripts/APRAxioms.lean
+-/
+import MathematicalPhysics
+import MathematicalPhysics.Analysis.SchurComplementBounded
+import MathematicalPhysics.Analysis.VariationalBounds
+import MathematicalPhysics.Analysis.VariationalBoundsUnbounded
+
+#print axioms VariationalBounds.blockQuadraticForm_lower_bound
+#print axioms VariationalBounds.iInf_rayleighQuotient_mono
+#print axioms MinMax.level_mono
+#print axioms MinMax.level_le_subspaceUpperValue
+#print axioms MinMax.operatorLevel_mono
+#print axioms VariationalBoundsUnbounded.blockForm_lower_bound_on_domain
+#print axioms VariationalBoundsUnbounded.blockForm_lower_bound_of_norm_sq_le
+#print axioms VariationalBoundsUnbounded.blockForm_lower_bound_of_opNorm
+#print axioms VariationalBoundsUnbounded.blockForm_lower_bound_kappa_sqrt
+#print axioms VariationalBoundsUnbounded.mul_excess_add_sq_le_const_mul_kappa_sqrt
+#print axioms LinearMap.kerBlockEquivKerSchur
+#print axioms LinearMap.block_bijective_iff_schurComplement_bijective
+#print axioms ContinuousLinearMap.block_isUnit_iff_schurComplement_isUnit
+#print axioms ContinuousLinearMap.mem_resolventSet_block_iff_isUnit_schurComplement
+#print axioms ContinuousLinearMap.mem_spectrum_block_iff_not_isUnit_schurComplement
+
+#print axioms MinMax.level_eq_of_diagonal
+#print axioms MinMax.level_le_level_comp_linearIsometry
+#print axioms MinMax.level_directSumForm_eq
+#print axioms MinMax.blockForm_level_bounds_of_spectralFlag
+#print axioms MinMax.abs_sub_le_of_level_eq
+#print axioms DiagonalOperator.diagOp_adjoint
+#print axioms DiagonalOperator.minMax_level_diagOp
+#print axioms DiagonalOperator.isCompactOperator_diagCLM_of_tendsto_zero
+#print axioms CompactResolvent.isSelfAdjoint
+#print axioms CompactResolvent.not_hasBoundedResolventAt_iff_hasEigenvalue
+#print axioms CompactResolventPerturbation.inversePMap_perturbedInverse_apply
+#print axioms CompactResolventPerturbation.selfAdjoint_compactInverse_perturbation
+
+#print axioms DiagonalOperator.inversePMap_boundedInverse
+#print axioms DiagonalOperator.isCompactOperator_boundedInverse
+#print axioms DiagonalOperator.hasBoundedResolventAt_zero_diagOp

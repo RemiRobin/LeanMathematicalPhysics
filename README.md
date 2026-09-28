@@ -1,6 +1,6 @@
 # MathematicalPhysics
 
-Lean 4 foundations for dissipative quantum dynamics, depending only on Mathlib.
+Lean 4 foundations for operator theory and dissipative quantum dynamics, depending only on Mathlib.
 This is the base library for the companion repositories `Bosonic` and `CvgCats`.
 
 ## Mathematical definitions
@@ -22,6 +22,17 @@ Throughout, `H` is a complex Hilbert space and `E` a real or complex Banach spac
 
 ## Results and scope
 
+- **Spectral reduction:** dimension-free algebraic Schur-complement kernel and
+  bijectivity equivalences; bounded-operator Schur resolvent/spectrum equivalences
+  on Banach spaces; block quadratic-form estimates with bounded couplings or
+  pointwise-controlled form-domain couplings; restriction/direct-sum min–max
+  comparison and two-sided block bounds. Courant–Fischer is proved for actual
+  maximal diagonal operators with a supplied ordered Hilbert basis. Compact
+  diagonal inverses, self-adjoint unbounded inverses, the compact Fredholm
+  resolvent criterion, and bounded perturbations with explicit domains are
+  implemented. Constructing an ordered eigenbasis for a general semibounded
+  compact-resolvent operator remains open; no general unbounded spectral-measure
+  theorem is claimed.
 - **Semigroups:** Lumer–Phillips; the **quasi-contractive (`M=1`)** Hille–Yosida theorem;
   Laplace resolvents; cores and uniqueness; bounded-generator Trotter and Duhamel formulas;
   Trotter–Kato approximation. The arbitrary-`M` generation theorem is not formalised.
@@ -51,6 +62,7 @@ Lean and Mathlib are pinned to `v4.33.1` in the toolchain and Lake configuration
 lake exe cache get
 lake build
 lake env lean scripts/Axioms.lean
+lake env lean scripts/APRAxioms.lean
 ```
 
 There are no `sorry` or custom axioms in the implementation. The headline axiom
